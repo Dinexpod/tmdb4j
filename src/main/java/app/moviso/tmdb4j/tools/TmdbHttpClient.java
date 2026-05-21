@@ -91,7 +91,8 @@ public class TmdbHttpClient implements TmdbUrlReader {
                 .url(url)
                 .header("Authorization", "Bearer " + apiKey)
                 .header("Accept", "application/json")
-                .header("Content-Type", "application/json");
+                .header("Content-Type", "application/json")
+                .header("Accept-Encoding", "identity");
 
         switch (requestType) {
             case GET -> requestBuilder.get();
