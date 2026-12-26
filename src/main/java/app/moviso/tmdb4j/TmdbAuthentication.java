@@ -1,6 +1,7 @@
 package app.moviso.tmdb4j;
 
 import java.util.HashMap;
+import java.util.Map;
 
 import app.moviso.tmdb4j.model.authentication.GuestSession;
 import app.moviso.tmdb4j.model.authentication.RequestToken;
@@ -129,6 +130,26 @@ public class TmdbAuthentication extends AbstractTmdbApi {
         HashMap<String, Object> body = new HashMap<>();
         body.put(PARAM_REQUEST_TOKEN, token.getRequestToken());
         String jsonBody = JsonUtil.toJson(body);
+
+        return mapJsonResult(apiUrl, jsonBody, RequestType.POST, Session.class);
+    }
+
+    /**
+     * <p>Creates a v3 session from a user-authorized v4 access token.</p>
+     * <p>See the <a href="https://developer.themoviedb.org/reference/authentication-create-session-from-v4-token">documentation</a>
+     * for more info.</p>
+     *
+     * @param accessToken The user's v4 access token. An application read token cannot be used here.
+     * @return The v3 session.
+     * @throws TmdbException If the token is missing or the request or response mapping fails.
+     */
+    public Session createSessionFromV4Token(String accessToken) throws TmdbException {
+        if (accessToken == null || accessToken.isBlank()) {
+            throw new TmdbException("A v4 user access token is required.");
+        }
+
+        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_AUTH, "session/convert/4");
+        String jsonBody = JsonUtil.toJson(Map.of("access_token", accessToken));
 
         return mapJsonResult(apiUrl, jsonBody, RequestType.POST, Session.class);
     }

@@ -61,6 +61,8 @@ public class TmdbTvSeasonsTest extends AbstractTmdbApiTest<TmdbTvSeasons> {
         filteredModel.add("app.moviso.tmdb4j.model.tv.season.TvSeasonDb.videos");
         filteredModel.add("app.moviso.tmdb4j.model.tv.season.TvSeasonDb.watchProviders");
 
+        filteredModel.add("app.moviso.tmdb4j.model.tv.season.TvSeasonDb.episodes.episodeType");
+        filteredModel.add("app.moviso.tmdb4j.model.tv.season.TvSeasonDb.networks");
         abstractJsonMappingValidator.validateNullFields(filteredModel);
         abstractJsonMappingValidator.validateEmptyCollections();
         abstractJsonMappingValidator.validateNullContainingCollection();
@@ -83,7 +85,9 @@ public class TmdbTvSeasonsTest extends AbstractTmdbApiTest<TmdbTvSeasons> {
 
         TvSeasonDb tvSeason = getApiToTest().getDetails(123, 1, "en-US", TvSeasonsAppendToResponse.values());
         assertNotNull(tvSeason);
-        validateAbstractJsonMappingFields(tvSeason);
+        validateAbstractJsonMappingFields(tvSeason,
+                "app.moviso.tmdb4j.model.tv.season.TvSeasonDb.episodes.episodeType",
+                "app.moviso.tmdb4j.model.tv.season.TvSeasonDb.networks");
     }
 
     /**

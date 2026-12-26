@@ -1,7 +1,6 @@
 package app.moviso.tmdb4j;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 
 import app.moviso.tmdb4j.model.changes.ChangesResultsPage;
@@ -39,9 +38,7 @@ public class TmdbChanges extends AbstractTmdbApi {
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
     public ChangesResultsPage getMovieChangesList(String startDate, String endDate, Integer page) throws TmdbException {
-        if (calculateDaysDifference(startDate, endDate) > 14) {
-            throw new IllegalArgumentException("The date range must be less than or equal to 14 days.");
-        }
+        validateDateRange(startDate, endDate);
 
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_MOVIE, TMDB_METHOD_CHANGES)
             .addQueryParam("start_date", startDate)
@@ -62,9 +59,7 @@ public class TmdbChanges extends AbstractTmdbApi {
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
     public ChangesResultsPage getPeopleChangesList(String startDate, String endDate, Integer page) throws TmdbException {
-        if (calculateDaysDifference(startDate, endDate) > 14) {
-            throw new IllegalArgumentException("The date range must be less than or equal to 14 days.");
-        }
+        validateDateRange(startDate, endDate);
 
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_PERSON, TMDB_METHOD_CHANGES)
             .addQueryParam("start_date", startDate)
@@ -85,9 +80,7 @@ public class TmdbChanges extends AbstractTmdbApi {
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
     public ChangesResultsPage getTvChangesList(String startDate, String endDate, Integer page) throws TmdbException {
-        if (calculateDaysDifference(startDate, endDate) > 14) {
-            throw new IllegalArgumentException("The date range must be less than or equal to 14 days.");
-        }
+        validateDateRange(startDate, endDate);
 
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, TMDB_METHOD_CHANGES)
             .addQueryParam("start_date", startDate)
@@ -97,18 +90,17 @@ public class TmdbChanges extends AbstractTmdbApi {
         return mapJsonResult(apiUrl, ChangesResultsPage.class);
     }
 
-    /**
-     * Calculate the difference in days between two date strings.
-     *
-     * @param startDateString the start date string, in format: YYYY-MM-DD.
-     * @param endDateString   the end date string, in format: YYYY-MM-DD.
-     * @return the difference in days.
-     */
-    private static long calculateDaysDifference(String startDateString, String endDateString) {
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-        LocalDate startDate = LocalDate.parse(startDateString, formatter);
-        LocalDate endDate = LocalDate.parse(endDateString, formatter);
+    private static void validateDateRange(String startDate, String endDate) {
+        LocalDate start = startDate == null ? null : LocalDate.parse(startDate);
+        LocalDate end = endDate == null ? null : LocalDate.parse(endDate);
 
-        return ChronoUnit.DAYS.between(startDate, endDate);
+        if (start != null && end != null) {
+            if (end.isBefore(start)) {
+                throw new IllegalArgumentException("The end date must not precede the start date.");
+            }
+            if (ChronoUnit.DAYS.between(start, end) > 14) {
+                throw new IllegalArgumentException("The date range must be less than or equal to 14 days.");
+            }
+        }
     }
 }

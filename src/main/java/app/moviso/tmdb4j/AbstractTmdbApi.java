@@ -1,19 +1,21 @@
 package app.moviso.tmdb4j;
 
-import app.moviso.tmdb4j.model.core.responses.ResponseStatus;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+
 import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
 import app.moviso.tmdb4j.tools.ApiUrl;
 import app.moviso.tmdb4j.tools.RequestType;
 import app.moviso.tmdb4j.tools.TmdbException;
+import app.moviso.tmdb4j.tools.TmdbHttpClient;
+import app.moviso.tmdb4j.tools.TmdbJsonResponse;
 import app.moviso.tmdb4j.tools.TmdbResponseCode;
+import app.moviso.tmdb4j.tools.TmdbUrlReader;
+import app.moviso.tmdb4j.tools.appendtoresponse.AppendToResponse;
 import app.moviso.tmdb4j.util.JsonUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectReader;
-
-import static app.moviso.tmdb4j.tools.TmdbResponseCode.REQUEST_LIMIT_EXCEEDED;
 
 /**
  * Class to be inherited by a TmdbApi class.
@@ -29,14 +31,20 @@ public abstract class AbstractTmdbApi {
 
     public static final String PARAM_SORT_BY = "sort_by";
 
-    private static final ObjectReader RESPONSE_STATUS_READER = JsonUtil.OBJECT_MAPPER.readerFor(ResponseStatus.class);
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(AbstractTmdbApi.class);
-
     private final TmdbApi tmdbApi;
 
     AbstractTmdbApi(TmdbApi tmdbApi) {
         this.tmdbApi = tmdbApi;
+    }
+
+    static AppendToResponse[] withImages(AppendToResponse images, AppendToResponse[] extra) {
+        var sections = new LinkedHashSet<AppendToResponse>();
+        sections.add(images);
+        if (extra != null) {
+            Collections.addAll(sections, extra);
+        }
+
+        return sections.toArray(AppendToResponse[]::new);
     }
 
     /**
@@ -129,64 +137,30 @@ public abstract class AbstractTmdbApi {
      * @return the mapped class.
      */
     private <T> T mapJsonResult(ApiUrl apiUrl, String jsonBody, RequestType requestType, ObjectReader objectReader) throws TmdbException {
-        String jsonResponse = tmdbApi.getTmdbUrlReader()
-                .readUrl(apiUrl.buildUrl(), jsonBody, requestType);
+        TmdbUrlReader reader = tmdbApi.getTmdbUrlReader();
+        String url = apiUrl.buildUrl();
+        String jsonResponse = reader.readUrl(url, jsonBody, requestType);
 
-        validateJsonResponse(jsonResponse);
-
-        try {
-            // check if the response was successful. tmdb have their own codes for successful and unsuccessful responses.
-            // some 2xx codes are not successful. See: https://developer.themoviedb.org/docs/errors for more info.
-            ResponseStatus responseStatus = RESPONSE_STATUS_READER.readValue(jsonResponse);
-            TmdbResponseCode tmdbResponseCode = responseStatus.getStatusCode();
-
-            if (tmdbResponseCode != null) {
-                if (REQUEST_LIMIT_EXCEEDED == tmdbResponseCode) {
-                    LOGGER.info("TMDB API: Request limit exceeded. Waiting 5 second before retrying.");
-                    Thread.sleep(5000);
-                    return mapJsonResult(apiUrl, jsonBody, requestType, objectReader);
-                }
-                else if (!tmdbResponseCode.isSuccess()) {
-                    throw new TmdbResponseException(tmdbResponseCode);
-                }
+        // The built-in client already checked the entire response. Subclasses may override readUrl.
+        if (reader.getClass() != TmdbHttpClient.class) {
+            TmdbResponseCode code = TmdbJsonResponse.readStatus(jsonResponse, url);
+            // Only the reader can confirm HTTP 404 and throw a verified not-found exception.
+            if (code != null && code.getHttpStatus() == 404) {
+                throw new TmdbResponseException("Unconfirmed TMDB resource status");
+            }
+            if (code != null && !code.isSuccess()) {
+                throw new TmdbResponseException(code);
             }
         }
-        catch (JacksonException exception) {
-            // ignore, not an error - caused by RESPONSE_STATUS_READER.readValue(jsonResponse);
-            // this is necessary because if some requests fail (including 2xx responses), the response is a JSON object
-        }
-        catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new TmdbException(exception);
-        }
 
         try {
+
             return objectReader.readValue(jsonResponse);
         }
         catch (JacksonException exception) {
-            throw new TmdbException(exception);
+            // Jackson messages may include a raw field value, including a session token.
+            String target = objectReader.getValueType().getRawClass().getSimpleName();
+            throw new TmdbException("Cannot map TMDB response to " + target + " (" + exception.getClass().getSimpleName() + ")");
         }
-    }
-
-    private void validateJsonResponse(String jsonResponse) throws TmdbResponseException {
-        if (jsonResponse == null || jsonResponse.isBlank()) {
-            throw new TmdbResponseException("TMDB returned empty response");
-        }
-
-        String trimmed = jsonResponse.trim();
-        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-            return;
-        }
-
-        throw new TmdbResponseException("TMDB returned non-JSON response. Body preview=" + preview(trimmed));
-    }
-
-    private String preview(String responseBody) {
-        String oneLineBody = responseBody.replaceAll("\\s+", " ").trim();
-        if (oneLineBody.length() <= 500) {
-            return oneLineBody;
-        }
-
-        return oneLineBody.substring(0, 500);
     }
 }

@@ -1,5 +1,6 @@
 package app.moviso.tmdb4j.model.tv.season;
 
+import java.io.Serial;
 import java.util.List;
 
 import app.moviso.tmdb4j.model.core.NamedIdElement;
@@ -12,8 +13,14 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class TvSeasonEpisode extends NamedIdElement {
+    @Serial
+    private static final long serialVersionUID = 3278179536402533964L;
+
     @JsonProperty("air_date")
     private String airDate;
+
+    @JsonProperty("episode_type")
+    private String episodeType;
 
     @JsonProperty("episode_number")
     private Integer episodeNumber;

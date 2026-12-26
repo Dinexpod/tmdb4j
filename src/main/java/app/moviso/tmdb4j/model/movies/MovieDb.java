@@ -1,5 +1,6 @@
 package app.moviso.tmdb4j.model.movies;
 
+import java.io.Serial;
 import java.util.List;
 
 import app.moviso.tmdb4j.model.core.AccountStates;
@@ -22,6 +23,9 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @JsonTypeInfo(use = JsonTypeInfo.Id.NONE)
 public class MovieDb extends IdElement {
+    @Serial
+    private static final long serialVersionUID = 2785741466204367684L;
+
     @JsonProperty("adult")
     private Boolean adult;
 
@@ -42,6 +46,9 @@ public class MovieDb extends IdElement {
 
     @JsonProperty("imdb_id")
     private String imdbID;
+
+    @JsonProperty("origin_country")
+    private List<String> originCountry;
 
     @JsonProperty("original_language")
     private String originalLanguage;

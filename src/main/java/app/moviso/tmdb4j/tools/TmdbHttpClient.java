@@ -1,7 +1,14 @@
 package app.moviso.tmdb4j.tools;
 
 import java.io.IOException;
-import java.util.Locale;
+import java.net.ProtocolException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.TimeUnit;
 
 import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
@@ -11,23 +18,40 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
-import okhttp3.ResponseBody;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import static app.moviso.tmdb4j.tools.TmdbResponseCode.REQUEST_LIMIT_EXCEEDED;
+
 /**
- * Class to make requests to the movie database api.
+ * Reads complete JSON documents from TMDB. Only GET requests are eligible for retries.
  */
 @AllArgsConstructor
 public class TmdbHttpClient implements TmdbUrlReader {
     private static final Logger LOGGER = LoggerFactory.getLogger(TmdbHttpClient.class);
 
     private static final int MAX_ATTEMPTS = 3;
-
+    private static final long MAX_RETRY_DELAY_MILLIS = 30_000;
+    private static final String RETRY_AFTER = "Retry-After";
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 
     private static final OkHttpClient HTTP_CLIENT = new OkHttpClient.Builder()
-            .retryOnConnectionFailure(true)
+            .retryOnConnectionFailure(false)
+            .followRedirects(false)
+            .addNetworkInterceptor(chain -> {
+                Response response = chain.proceed(chain.request());
+                // OkHttp can replay these responses even with connection retries disabled.
+                if (response.code() == 421) {
+                    response.close();
+                    throw new ProtocolException("Misdirected TMDB request");
+                }
+                if (response.code() == 503 && response.header(RETRY_AFTER, "").matches("0+")) {
+
+                    return response.newBuilder().removeHeader(RETRY_AFTER).build();
+                }
+
+                return response;
+            })
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
@@ -38,119 +62,135 @@ public class TmdbHttpClient implements TmdbUrlReader {
 
     @Override
     public String readUrl(String url, String jsonBody, RequestType requestType) throws TmdbResponseException {
-        LOGGER.debug("TMDB API: making request, of type: {}, to: {}", requestType, url);
+        Request request = buildRequest(url, jsonBody, requestType);
+        // These two GET endpoints create credentials. Never replay an ambiguous result.
+        String path = request.url().encodedPath();
+        boolean canRetry = requestType == RequestType.GET
+                && !path.endsWith("/authentication/guest_session/new") && !path.endsWith("/authentication/token/new");
+        boolean retriedReadFailure = false;
 
-        TmdbResponseException lastException = new TmdbResponseException(
-                "TMDB request failed after " + MAX_ATTEMPTS + " attempts"
-        );
+        for (int attempt = 1; ; attempt++) {
+            long started = System.nanoTime();
+            int status = 0;
+            String retryAfter = null;
+            TmdbResponseException failure;
+            boolean readFailure = false;
 
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            try {
-                TmdbHttpResponse response = sendRequest(url, jsonBody, requestType);
-                String responseBody = response.body() == null ? "" : response.body();
-                boolean jsonResponse = isJsonResponse(response);
-
-                if (jsonResponse) {
-                    return responseBody;
+            try (Response response = HTTP_CLIENT.newCall(request).execute()) {
+                status = response.code();
+                retryAfter = response.header(RETRY_AFTER);
+                if (status == 206 || response.header("Content-Range") != null) {
+                    throw new TmdbResponseException("TMDB returned a partial response");
                 }
 
-                if (isTransient(response.statusCode()) && attempt < MAX_ATTEMPTS) {
-                    sleepBeforeRetry(attempt);
-                    continue;
+                ByteBuffer bytes = ByteBuffer.wrap(response.body().bytes());
+                String body = StandardCharsets.UTF_8.newDecoder().decode(bytes).toString();
+                TmdbResponseCode code = TmdbJsonResponse.readStatus(body, url);
+                if (response.isSuccessful() && (code == null || code.isSuccess())) {
+
+                    return body;
                 }
 
-                lastException = new TmdbResponseException(buildNonJsonResponseMessage(response, responseBody));
-                break;
+                failure = responseFailure(status, code, attempt);
             }
-            catch (IOException exception) {
-                lastException = new TmdbResponseException(exception);
-                if (attempt < MAX_ATTEMPTS) {
-                    try {
-                        sleepBeforeRetry(attempt);
-                    }
-                    catch (InterruptedException interruptedException) {
-                        Thread.currentThread().interrupt();
-                        throw new TmdbResponseException(interruptedException);
-                    }
-                    continue;
-                }
+            catch (IOException | TmdbResponseException exception) {
+                readFailure = status == 0 || (status >= 200 && status < 300);
+                failure = new TmdbResponseException("TMDB response could not be read. HTTP status=" + status);
+            }
+            catch (IllegalArgumentException exception) {
+                throw new TmdbResponseException("Invalid TMDB response headers");
+            }
+            finally {
+                LOGGER.debug("TMDB {} status={} attempt={} elapsedMs={}", requestType, status, attempt,
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+            }
 
-                break;
+            boolean retryable = isTransient(status) || failure.getResponseCode() == REQUEST_LIMIT_EXCEEDED
+                    || (readFailure && !retriedReadFailure);
+            if (!canRetry || attempt >= MAX_ATTEMPTS || !retryable) {
+                throw failure;
+            }
+            retriedReadFailure |= readFailure;
+            long delay = retryDelayMillis(retryAfter, attempt, Instant.now());
+            if (delay > MAX_RETRY_DELAY_MILLIS) {
+                // Never retry earlier than requested when the wait exceeds this client's budget.
+                throw failure;
+            }
+            try {
+                Thread.sleep(delay);
             }
             catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
-                throw new TmdbResponseException(exception);
+                throw new TmdbResponseException("TMDB retry interrupted");
+            }
+        }
+    }
+
+    private Request buildRequest(String url, String jsonBody, RequestType requestType) throws TmdbResponseException {
+        try {
+            Request.Builder builder = new Request.Builder()
+                    .url(url)
+                    .header("Authorization", "Bearer " + apiKey)
+                    .header("Accept", "application/json")
+                    .header("Content-Type", "application/json")
+                    .header("Accept-Encoding", "identity");
+
+            if (requestType != RequestType.GET) {
+                builder.method(requestType.name(), RequestBody.create(jsonBody == null ? "" : jsonBody, JSON));
+            }
+
+            return builder.build();
+        }
+        catch (IllegalArgumentException exception) {
+            throw new TmdbResponseException("Invalid TMDB request");
+        }
+    }
+
+    private static TmdbResponseException responseFailure(int status, TmdbResponseCode code, int attempt) {
+        // Consumers may delete records on a not-found status. Only a clean first 404 is authoritative.
+        if (code != null && code.getHttpStatus() == 404 && (status != 404 || attempt != 1)) {
+
+            return new TmdbResponseException("Unconfirmed TMDB resource status. HTTP status=" + status);
+        }
+        if (code != null && !code.isSuccess() && (status == code.getHttpStatus() || (status >= 200 && status < 300))) {
+
+            return new TmdbResponseException(code);
+        }
+
+        return new TmdbResponseException("TMDB request failed. HTTP status=" + status);
+    }
+
+    private static boolean isTransient(int status) {
+
+        return status == 408 || status == 429 || status == 500 || status == 502 || status == 503 || status == 504;
+    }
+
+    static long retryDelayMillis(String retryAfter, int attempt, Instant now) {
+        long backoff = attempt * 500L;
+        if (retryAfter == null) {
+
+            return backoff;
+        }
+        if (retryAfter.matches("[0-9]+")) {
+            try {
+
+                return TimeUnit.SECONDS.toMillis(Long.parseLong(retryAfter));
+            }
+            catch (NumberFormatException exception) {
+
+                return Long.MAX_VALUE;
             }
         }
 
-        throw lastException;
-    }
+        try {
+            Instant target = DateTimeFormatter.RFC_1123_DATE_TIME.parse(retryAfter, Instant::from);
+            Duration delay = Duration.between(now.truncatedTo(ChronoUnit.MILLIS), target);
 
-    private TmdbHttpResponse sendRequest(String url, String jsonBody, RequestType requestType) throws IOException {
-        Request.Builder requestBuilder = new Request.Builder()
-                .url(url)
-                .header("Authorization", "Bearer " + apiKey)
-                .header("Accept", "application/json")
-                .header("Content-Type", "application/json")
-                .header("Accept-Encoding", "identity");
-
-        switch (requestType) {
-            case GET -> requestBuilder.get();
-            case POST -> requestBuilder.post(RequestBody.create(jsonBody == null ? "" : jsonBody, JSON));
-            case DELETE -> requestBuilder.delete();
-            default -> throw new RuntimeException("Invalid request type: " + requestType);
+            return Math.max(0, delay.toMillis());
         }
+        catch (DateTimeParseException exception) {
 
-        try (Response response = HTTP_CLIENT.newCall(requestBuilder.build()).execute()) {
-            ResponseBody responseBody = response.body();
-            String body = responseBody == null ? "" : responseBody.string();
-            String contentType = response.header("Content-Type");
-
-            return new TmdbHttpResponse(response.code(), contentType == null ? "" : contentType, body);
+            return backoff;
         }
-    }
-
-    private boolean isJsonResponse(TmdbHttpResponse response) {
-        String body = response.body();
-        if (body == null || body.isBlank()) {
-            return false;
-        }
-
-        String contentType = response.contentType();
-
-        return contentType.toLowerCase(Locale.ROOT).contains("application/json") || looksLikeJson(body);
-    }
-
-    private boolean looksLikeJson(String body) {
-        String trimmed = body.trim();
-        return trimmed.startsWith("{") || trimmed.startsWith("[");
-    }
-
-    private boolean isTransient(int statusCode) {
-        return statusCode == 429 || statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504;
-    }
-
-    private void sleepBeforeRetry(int attempt) throws InterruptedException {
-        long backoffMillis = attempt * 500L;
-        LOGGER.info("TMDB API: transient non-JSON response. Waiting {} ms before retrying.", backoffMillis);
-        Thread.sleep(backoffMillis);
-    }
-
-    private String buildNonJsonResponseMessage(TmdbHttpResponse response, String responseBody) {
-        return "TMDB returned non-JSON response. HTTP status=" + response.statusCode()
-                + ", Content-Type=" + response.contentType()
-                + ", Body preview=" + preview(responseBody);
-    }
-
-    private String preview(String body) {
-        String oneLineBody = body.replaceAll("\\s+", " ").trim();
-        if (oneLineBody.length() <= 500) {
-            return oneLineBody;
-        }
-
-        return oneLineBody.substring(0, 500);
-    }
-
-    private record TmdbHttpResponse(int statusCode, String contentType, String body) {
     }
 }

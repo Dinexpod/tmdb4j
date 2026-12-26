@@ -1,5 +1,8 @@
 package app.moviso.tmdb4j;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import app.moviso.tmdb4j.model.rated.RatedMovieResultsPage;
 import app.moviso.tmdb4j.model.rated.RatedTvEpisodeResultsPage;
 import app.moviso.tmdb4j.model.rated.RatedTvSeriesResultsPage;
@@ -22,6 +25,15 @@ public class TmdbGuestSessions extends AbstractTmdbApi {
     }
 
     /**
+     * Numeric ID overload of {@link #getRatedMovies(String, String, Integer, AccountSortBy)}.
+     */
+    public RatedMovieResultsPage getRatedMovies(int guestSessionId, String language, Integer page,
+                                                AccountSortBy sortBy) throws TmdbException {
+
+        return getRatedMovies(Integer.toString(guestSessionId), language, page, sortBy);
+    }
+
+    /**
      * <p>Get the rated movies for a guest session.</p>
      * <p>See the <a href="https://developer.themoviedb.org/reference/guest-session-rated-movies">documentation</a> for more info.</p>
      *
@@ -32,14 +44,24 @@ public class TmdbGuestSessions extends AbstractTmdbApi {
      * @return The rated movies of the user.
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
-    public RatedMovieResultsPage getRatedMovies(int guestSessionId, String language, Integer page,
+    public RatedMovieResultsPage getRatedMovies(String guestSessionId, String language, Integer page,
                                                 AccountSortBy sortBy) throws TmdbException {
-        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_GUEST_SESSIONS, guestSessionId, "rated/movies")
+        String id = encodeGuestSessionId(guestSessionId);
+        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_GUEST_SESSIONS, id, "rated/movies")
             .addLanguage(language)
             .addPage(page)
             .addSortBy(sortBy);
 
         return mapJsonResult(apiUrl, RatedMovieResultsPage.class);
+    }
+
+    /**
+     * Numeric ID overload of {@link #getRatedTvSeries(String, String, Integer, AccountSortBy)}.
+     */
+    public RatedTvSeriesResultsPage getRatedTvSeries(int guestSessionId, String language, Integer page,
+                                                     AccountSortBy sortBy) throws TmdbException {
+
+        return getRatedTvSeries(Integer.toString(guestSessionId), language, page, sortBy);
     }
 
     /**
@@ -53,14 +75,24 @@ public class TmdbGuestSessions extends AbstractTmdbApi {
      * @return The rated tv series of the user.
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
-    public RatedTvSeriesResultsPage getRatedTvSeries(int guestSessionId, String language, Integer page,
+    public RatedTvSeriesResultsPage getRatedTvSeries(String guestSessionId, String language, Integer page,
                                                      AccountSortBy sortBy) throws TmdbException {
-        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_GUEST_SESSIONS, guestSessionId, "rated/tv")
+        String id = encodeGuestSessionId(guestSessionId);
+        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_GUEST_SESSIONS, id, "rated/tv")
             .addLanguage(language)
             .addPage(page)
             .addSortBy(sortBy);
 
         return mapJsonResult(apiUrl, RatedTvSeriesResultsPage.class);
+    }
+
+    /**
+     * Numeric ID overload of {@link #getRatedTvEpisodes(String, String, Integer, AccountSortBy)}.
+     */
+    public RatedTvEpisodeResultsPage getRatedTvEpisodes(int guestSessionId, String language, Integer page,
+                                                        AccountSortBy sortBy) throws TmdbException {
+
+        return getRatedTvEpisodes(Integer.toString(guestSessionId), language, page, sortBy);
     }
 
     /**
@@ -74,13 +106,22 @@ public class TmdbGuestSessions extends AbstractTmdbApi {
      * @return The rated tv episodes of the user.
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
-    public RatedTvEpisodeResultsPage getRatedTvEpisodes(int guestSessionId, String language, Integer page,
+    public RatedTvEpisodeResultsPage getRatedTvEpisodes(String guestSessionId, String language, Integer page,
                                                         AccountSortBy sortBy) throws TmdbException {
-        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_GUEST_SESSIONS, guestSessionId, "rated/tv/episodes")
+        String id = encodeGuestSessionId(guestSessionId);
+        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_GUEST_SESSIONS, id, "rated/tv/episodes")
             .addLanguage(language)
             .addPage(page)
             .addSortBy(sortBy);
 
         return mapJsonResult(apiUrl, RatedTvEpisodeResultsPage.class);
+    }
+
+    private static String encodeGuestSessionId(String guestSessionId) {
+        if (guestSessionId == null || guestSessionId.isBlank() || guestSessionId.equals(".") || guestSessionId.equals("..")) {
+            throw new IllegalArgumentException("A valid guest session ID is required.");
+        }
+
+        return URLEncoder.encode(guestSessionId, StandardCharsets.UTF_8).replace("+", "%20");
     }
 }

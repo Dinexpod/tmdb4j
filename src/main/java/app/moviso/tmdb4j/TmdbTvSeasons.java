@@ -12,6 +12,7 @@ import app.moviso.tmdb4j.model.tv.season.Images;
 import app.moviso.tmdb4j.model.tv.season.TvSeasonDb;
 import app.moviso.tmdb4j.tools.ApiUrl;
 import app.moviso.tmdb4j.tools.TmdbException;
+import app.moviso.tmdb4j.tools.appendtoresponse.AppendToResponse;
 import app.moviso.tmdb4j.tools.appendtoresponse.TvSeasonsAppendToResponse;
 
 import static app.moviso.tmdb4j.TmdbTvSeries.TMDB_METHOD_TV;
@@ -43,9 +44,34 @@ public class TmdbTvSeasons extends AbstractTmdbApi {
      */
     public TvSeasonDb getDetails(int seriesId, int seasonNumber, String language, TvSeasonsAppendToResponse... appendToResponse)
         throws TmdbException {
+
+        return details(seriesId, seasonNumber, language, null, appendToResponse);
+    }
+
+    /**
+     * Gets details with images and optional additional sections. The image language filter is separate
+     * from the language of the description. Use the literal "null" for images without a language.
+     *
+     * @param seriesId TMDB identifier or number
+     * @param seasonNumber TMDB identifier or number
+     * @param language language of the details
+     * @param imageLanguages image language codes, for example {"uk", "en", "null"}
+     * @param appendToResponse additional responses, images are always included
+     * @return the details with images
+     * @throws TmdbException if the request fails
+     */
+    public TvSeasonDb getDetailsWithImages(int seriesId, int seasonNumber, String language, String[] imageLanguages,
+                                           TvSeasonsAppendToResponse... appendToResponse) throws TmdbException {
+
+        return details(seriesId, seasonNumber, language, imageLanguages, withImages(TvSeasonsAppendToResponse.IMAGES, appendToResponse));
+    }
+
+    private TvSeasonDb details(int seriesId, int seasonNumber, String language, String[] imageLanguages,
+                               AppendToResponse[] appendToResponse) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, seriesId, TMDB_METHOD_TV_SEASON, seasonNumber)
             .addLanguage(language)
-            .addAppendToResponses(appendToResponse);
+            .addAppendToResponses(appendToResponse)
+            .addQueryParamCommandSeparated("include_image_language", imageLanguages);
         return mapJsonResult(apiUrl, TvSeasonDb.class);
     }
 

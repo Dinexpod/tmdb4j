@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import static app.moviso.tmdb4j.TmdbWatchProviders.TMDB_METHOD_WATCH_PROVIDERS;
 import static app.moviso.tmdb4j.testutil.TestUtils.validateAbstractJsonMappingFields;
 import static app.moviso.tmdb4j.tools.ApiUrl.TMDB_API_BASE_URL;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.when;
 
@@ -32,11 +33,11 @@ public class TmdbWatchProvidersTest extends AbstractTmdbApiTest<TmdbWatchProvide
     @Test
     public void testGetAvailableRegions() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/watch_providers/available_regions.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_WATCH_PROVIDERS + "?language=en-US";
+        String url = TMDB_API_BASE_URL + "watch/providers/regions?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
         AvailableRegionResults availableRegionResults = getApiToTest().getAvailableRegions("en-US");
-        assertNotNull(availableRegionResults);
+        assertEquals("AD", availableRegionResults.getResults().get(0).getIso31661());
         validateAbstractJsonMappingFields(availableRegionResults);
     }
 

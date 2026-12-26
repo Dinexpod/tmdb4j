@@ -21,6 +21,7 @@ import app.moviso.tmdb4j.model.movies.changes.ChangeResults;
 import app.moviso.tmdb4j.tools.ApiUrl;
 import app.moviso.tmdb4j.tools.RequestType;
 import app.moviso.tmdb4j.tools.TmdbException;
+import app.moviso.tmdb4j.tools.appendtoresponse.AppendToResponse;
 import app.moviso.tmdb4j.tools.appendtoresponse.MovieAppendToResponse;
 import app.moviso.tmdb4j.util.JsonUtil;
 
@@ -49,9 +50,33 @@ public class TmdbMovies extends AbstractTmdbApi {
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
     public MovieDb getDetails(int movieId, String language, MovieAppendToResponse... appendToResponse) throws TmdbException {
+
+        return details(movieId, language, null, appendToResponse);
+    }
+
+    /**
+     * Gets details with images and optional additional sections. The image language filter is separate
+     * from the language of the description. Use the literal "null" for images without a language.
+     *
+     * @param movieId TMDB identifier or number
+     * @param language language of the details
+     * @param imageLanguages image language codes, for example {"uk", "en", "null"}
+     * @param appendToResponse additional responses, images are always included
+     * @return the details with images
+     * @throws TmdbException if the request fails
+     */
+    public MovieDb getDetailsWithImages(int movieId, String language, String[] imageLanguages,
+                                        MovieAppendToResponse... appendToResponse) throws TmdbException {
+
+        return details(movieId, language, imageLanguages, withImages(MovieAppendToResponse.IMAGES, appendToResponse));
+    }
+
+    private MovieDb details(int movieId, String language, String[] imageLanguages,
+                            AppendToResponse[] appendToResponse) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_MOVIE, movieId)
             .addLanguage(language)
-            .addAppendToResponses(appendToResponse);
+            .addAppendToResponses(appendToResponse)
+            .addQueryParamCommandSeparated("include_image_language", imageLanguages);
         return mapJsonResult(apiUrl, MovieDb.class);
     }
 

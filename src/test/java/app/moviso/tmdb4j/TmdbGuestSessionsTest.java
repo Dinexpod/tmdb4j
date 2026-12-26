@@ -15,6 +15,8 @@ import static app.moviso.tmdb4j.TmdbGuestSessions.TMDB_METHOD_GUEST_SESSIONS;
 import static app.moviso.tmdb4j.testutil.TestUtils.validateAbstractJsonMappingFields;
 import static app.moviso.tmdb4j.tools.ApiUrl.TMDB_API_BASE_URL;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -24,6 +26,45 @@ public class TmdbGuestSessionsTest extends AbstractTmdbApiTest<TmdbGuestSessions
     @Override
     public TmdbGuestSessions createApiToTest() {
         return getTmdbApi().getGuestSessions();
+    }
+
+    /**
+     * All three endpoints accept a guest session ID exactly as returned by TMDB.
+     */
+    @Test
+    public void testStringGuestSessionId() throws TmdbException {
+        String base = TMDB_API_BASE_URL + "guest_session/00ab12cd/rated/";
+        String options = "?language=uk-UA&page=2&sort_by=created_at.asc";
+        String body = "{\"results\":[]}";
+        when(getTmdbUrlReader().readUrl(base + "movies" + options, null, RequestType.GET)).thenReturn(body);
+        when(getTmdbUrlReader().readUrl(base + "tv" + options, null, RequestType.GET)).thenReturn(body);
+        when(getTmdbUrlReader().readUrl(base + "tv/episodes" + options, null, RequestType.GET)).thenReturn(body);
+
+        assertNotNull(getApiToTest().getRatedMovies("00ab12cd", "uk-UA", 2, AccountSortBy.CREATED_AT_ASC));
+        assertNotNull(getApiToTest().getRatedTvSeries("00ab12cd", "uk-UA", 2, AccountSortBy.CREATED_AT_ASC));
+        assertNotNull(getApiToTest().getRatedTvEpisodes("00ab12cd", "uk-UA", 2, AccountSortBy.CREATED_AT_ASC));
+    }
+
+    /**
+     * Reserved characters in an ID must stay within a single URL path segment.
+     */
+    @Test
+    public void testGuestSessionIdEncoding() throws TmdbException {
+        String url = TMDB_API_BASE_URL + "guest_session/a%2Fb%3Fc%23d%20e%2Bf/rated/movies";
+        when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn("{\"results\":[]}");
+
+        assertNotNull(getApiToTest().getRatedMovies("a/b?c#d e+f", null, null, null));
+    }
+
+    /**
+     * Missing and relative path segments cannot identify a guest session.
+     */
+    @Test
+    public void testInvalidGuestSessionId() {
+        assertThrows(IllegalArgumentException.class, () -> getApiToTest().getRatedMovies(null, null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> getApiToTest().getRatedTvSeries("  ", null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> getApiToTest().getRatedTvEpisodes("..", null, null, null));
+        verifyNoInteractions(getTmdbUrlReader());
     }
 
     /**

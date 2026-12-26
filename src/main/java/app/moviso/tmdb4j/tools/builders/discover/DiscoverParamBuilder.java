@@ -107,21 +107,23 @@ public abstract class DiscoverParamBuilder<T extends DiscoverParamBuilder<T>> im
     }
 
     public T voteCountGte(double voteCountGte) {
-        if (voteCountGte < 0) {
-            throw new IllegalArgumentException("Vote count must be >= 0");
-        }
-
+        validateVoteCount(voteCountGte);
         params.put(PARAM_VOTE_COUNT_GTE, String.valueOf(voteCountGte));
+
         return me();
     }
 
     public T voteCountLte(double voteCountLte) {
-        if (voteCountLte > 0) {
-            throw new IllegalArgumentException("Vote count must be >= 0");
-        }
-
+        validateVoteCount(voteCountLte);
         params.put(PARAM_VOTE_COUNT_LTE, String.valueOf(voteCountLte));
+
         return me();
+    }
+
+    private static void validateVoteCount(double voteCount) {
+        if (!Double.isFinite(voteCount) || voteCount < 0) {
+            throw new IllegalArgumentException("Vote count must be finite and >= 0");
+        }
     }
 
     public T withWatchMonetizationTypes(List<String> withWatchMonetizationTypes, boolean orQuery) {

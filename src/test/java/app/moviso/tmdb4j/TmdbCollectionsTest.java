@@ -42,7 +42,9 @@ public class TmdbCollectionsTest extends AbstractTmdbApiTest<TmdbCollections> {
 
         CollectionInfo collectionInfo = getApiToTest().getDetails(collectionId, language);
         assertNotNull(collectionInfo);
-        validateAbstractJsonMappingFields(collectionInfo);
+        validateAbstractJsonMappingFields(collectionInfo,
+                "app.moviso.tmdb4j.model.collections.CollectionInfo.originalLanguage",
+                "app.moviso.tmdb4j.model.collections.CollectionInfo.originalName");
     }
 
     /**

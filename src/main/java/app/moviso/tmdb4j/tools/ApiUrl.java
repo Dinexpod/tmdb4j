@@ -61,7 +61,7 @@ public class ApiUrl {
         StringBuilder urlBuilder = new StringBuilder(baseUrl);
 
         for (Map.Entry<String, String> entry : params.entrySet()) {
-            urlBuilder.append(urlBuilder.toString().contains("?") ? "&" : "?")
+            urlBuilder.append(urlBuilder.indexOf("?") >= 0 ? "&" : "?")
                 .append(entry.getKey()).append("=").append(URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8));
         }
 

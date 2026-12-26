@@ -24,6 +24,7 @@ import app.moviso.tmdb4j.model.tv.series.TvSeriesListResultsPage;
 import app.moviso.tmdb4j.tools.ApiUrl;
 import app.moviso.tmdb4j.tools.RequestType;
 import app.moviso.tmdb4j.tools.TmdbException;
+import app.moviso.tmdb4j.tools.appendtoresponse.AppendToResponse;
 import app.moviso.tmdb4j.tools.appendtoresponse.TvSeriesAppendToResponse;
 import app.moviso.tmdb4j.util.JsonUtil;
 
@@ -52,9 +53,33 @@ public class TmdbTvSeries extends AbstractTmdbApi {
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
     public TvSeriesDb getDetails(int seriesId, String language, TvSeriesAppendToResponse... appendToResponse) throws TmdbException {
+
+        return details(seriesId, language, null, appendToResponse);
+    }
+
+    /**
+     * Gets details with images and optional additional sections. The image language filter is separate
+     * from the language of the description. Use the literal "null" for images without a language.
+     *
+     * @param seriesId TMDB identifier or number
+     * @param language language of the details
+     * @param imageLanguages image language codes, for example {"uk", "en", "null"}
+     * @param appendToResponse additional responses, images are always included
+     * @return the details with images
+     * @throws TmdbException if the request fails
+     */
+    public TvSeriesDb getDetailsWithImages(int seriesId, String language, String[] imageLanguages,
+                                           TvSeriesAppendToResponse... appendToResponse) throws TmdbException {
+
+        return details(seriesId, language, imageLanguages, withImages(TvSeriesAppendToResponse.IMAGES, appendToResponse));
+    }
+
+    private TvSeriesDb details(int seriesId, String language, String[] imageLanguages,
+                               AppendToResponse[] appendToResponse) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, seriesId)
             .addLanguage(language)
-            .addAppendToResponses(appendToResponse);
+            .addAppendToResponses(appendToResponse)
+            .addQueryParamCommandSeparated("include_image_language", imageLanguages);
         return mapJsonResult(apiUrl, TvSeriesDb.class);
     }
 

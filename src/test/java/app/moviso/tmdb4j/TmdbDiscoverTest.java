@@ -16,7 +16,9 @@ import static app.moviso.tmdb4j.TmdbDiscover.TMDB_METHOD_MOVIE;
 import static app.moviso.tmdb4j.TmdbDiscover.TMDB_METHOD_TV;
 import static app.moviso.tmdb4j.testutil.TestUtils.validateAbstractJsonMappingFields;
 import static app.moviso.tmdb4j.tools.ApiUrl.TMDB_API_BASE_URL;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 /**
@@ -26,6 +28,30 @@ public class TmdbDiscoverTest extends AbstractTmdbApiTest<TmdbDiscover> {
     @Override
     public TmdbDiscover createApiToTest() {
         return getTmdbApi().getDiscover();
+    }
+
+    /**
+     * Both Discover builders accept zero and positive vote count limits.
+     */
+    @Test
+    public void testVoteCountLimits() {
+        DiscoverMovieParamBuilder movies = new DiscoverMovieParamBuilder().voteCountGte(0).voteCountLte(100);
+        assertEquals("0.0", movies.getParameterMap().get("vote_count.gte"));
+        assertEquals("100.0", movies.getParameterMap().get("vote_count.lte"));
+
+        DiscoverTvParamBuilder tv = new DiscoverTvParamBuilder().voteCountLte(0);
+        assertEquals("0.0", tv.getParameterMap().get("vote_count.lte"));
+    }
+
+    /**
+     * Invalid limits must never be serialized into the query.
+     */
+    @Test
+    public void testInvalidVoteCountLimits() {
+        for (double limit : new double[] {-1, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> new DiscoverMovieParamBuilder().voteCountLte(limit));
+            assertThrows(IllegalArgumentException.class, () -> new DiscoverTvParamBuilder().voteCountGte(limit));
+        }
     }
 
     /**

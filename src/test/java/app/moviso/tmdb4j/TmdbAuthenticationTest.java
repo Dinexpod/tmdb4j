@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -125,6 +126,30 @@ public class TmdbAuthenticationTest extends AbstractTmdbApiTest<TmdbAuthenticati
         RequestToken requestToken = new RequestToken();
         requestToken.setSuccess(false);
         assertThrows(TmdbException.class, () -> getApiToTest().createSession(requestToken));
+    }
+
+    /**
+     * A v4 user token is sent in the POST body and the resulting v3 session is mapped.
+     */
+    @Test
+    public void testCreateSessionFromV4Token() throws TmdbException {
+        String url = TMDB_API_BASE_URL + "authentication/session/convert/4";
+        when(getTmdbUrlReader().readUrl(url, "{\"access_token\":\"test.v4.token\"}", RequestType.POST))
+            .thenReturn("{\"success\":true,\"session_id\":\"test-session\"}");
+
+        Session session = getApiToTest().createSessionFromV4Token("test.v4.token");
+        assertTrue(session.getSuccess());
+        assertEquals("test-session", session.getSessionId());
+    }
+
+    /**
+     * An application credential cannot stand in for a missing v4 user token.
+     */
+    @Test
+    public void testCreateSessionFromMissingV4Token() {
+        assertThrows(TmdbException.class, () -> getApiToTest().createSessionFromV4Token(null));
+        assertThrows(TmdbException.class, () -> getApiToTest().createSessionFromV4Token("  "));
+        verifyNoInteractions(getTmdbUrlReader());
     }
 
     /**

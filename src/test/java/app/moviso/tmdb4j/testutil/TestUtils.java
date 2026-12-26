@@ -3,6 +3,7 @@ package app.moviso.tmdb4j.testutil;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import app.moviso.tmdb4j.model.core.AbstractJsonMapping;
 import org.apache.commons.io.IOUtils;
@@ -34,8 +35,8 @@ public final class TestUtils {
     /**
      * Tests the given object for null fields and new items.
      */
-    public static void validateAbstractJsonMappingFields(AbstractJsonMapping objectToCheck) {
+    public static void validateAbstractJsonMappingFields(AbstractJsonMapping objectToCheck, String... optionalFields) {
         AbstractJsonMappingValidator abstractJsonMappingValidator = new AbstractJsonMappingValidator(objectToCheck);
-        abstractJsonMappingValidator.validateAll();
+        abstractJsonMappingValidator.validateAll(List.of(optionalFields));
     }
 }

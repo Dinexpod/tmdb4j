@@ -14,6 +14,7 @@ import app.moviso.tmdb4j.model.tv.episode.TvEpisodeDb;
 import app.moviso.tmdb4j.tools.ApiUrl;
 import app.moviso.tmdb4j.tools.RequestType;
 import app.moviso.tmdb4j.tools.TmdbException;
+import app.moviso.tmdb4j.tools.appendtoresponse.AppendToResponse;
 import app.moviso.tmdb4j.tools.appendtoresponse.TvEpisodesAppendToResponse;
 import app.moviso.tmdb4j.util.JsonUtil;
 
@@ -48,9 +49,36 @@ public class TmdbTvEpisodes extends AbstractTmdbApi {
      */
     public TvEpisodeDb getDetails(int seriesId, int seasonNumber, int episodeNumber, String language,
                                   TvEpisodesAppendToResponse... appendToResponse) throws TmdbException {
+
+        return details(seriesId, seasonNumber, episodeNumber, language, null, appendToResponse);
+    }
+
+    /**
+     * Gets details with images and optional additional sections. The image language filter is separate
+     * from the language of the description. Use the literal "null" for images without a language.
+     *
+     * @param seriesId TMDB identifier or number
+     * @param seasonNumber TMDB identifier or number
+     * @param episodeNumber TMDB identifier or number
+     * @param language language of the details
+     * @param imageLanguages image language codes, for example {"uk", "en", "null"}
+     * @param appendToResponse additional responses, images are always included
+     * @return the details with images
+     * @throws TmdbException if the request fails
+     */
+    public TvEpisodeDb getDetailsWithImages(int seriesId, int seasonNumber, int episodeNumber, String language, String[] imageLanguages,
+                                            TvEpisodesAppendToResponse... appendToResponse) throws TmdbException {
+
+        return details(seriesId, seasonNumber, episodeNumber, language, imageLanguages,
+                withImages(TvEpisodesAppendToResponse.IMAGES, appendToResponse));
+    }
+
+    private TvEpisodeDb details(int seriesId, int seasonNumber, int episodeNumber, String language, String[] imageLanguages,
+                                AppendToResponse[] appendToResponse) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, seriesId, TMDB_METHOD_TV_SEASON, seasonNumber, TMDB_METHOD_TV_EPISODE, episodeNumber)
             .addLanguage(language)
-            .addAppendToResponses(appendToResponse);
+            .addAppendToResponses(appendToResponse)
+            .addQueryParamCommandSeparated("include_image_language", imageLanguages);
         return mapJsonResult(apiUrl, TvEpisodeDb.class);
     }
 

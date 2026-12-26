@@ -7,21 +7,21 @@ plugins {
 }
 
 group = "io.github.dinexpod"
-version = "2.0.3"
+version = "2.1.0"
 
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    val lombok = "org.projectlombok:lombok:1.18.46"
+    val lombok = "org.projectlombok:lombok:1.18.48"
 
     // logging
     implementation(platform("org.slf4j:slf4j-bom:2.0.18"))
     implementation("org.slf4j:slf4j-api")
 
     // testing
-    testImplementation(platform("org.junit:junit-bom:6.0.3"))
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
@@ -34,18 +34,19 @@ dependencies {
     testCompileOnly(lombok)
     testAnnotationProcessor(lombok)
 
-    api("com.fasterxml.jackson.core:jackson-annotations:2.21")
-    api("tools.jackson.core:jackson-core:3.1.3")
-    api("tools.jackson.core:jackson-databind:3.1.3")
+    api("com.fasterxml.jackson.core:jackson-annotations:2.23")
+    api("tools.jackson.core:jackson-core:3.3.1")
+    api("tools.jackson.core:jackson-databind:3.3.1")
 
-    implementation(platform("com.squareup.okhttp3:okhttp-bom:5.3.2"))
+    implementation(platform("com.squareup.okhttp3:okhttp-bom:5.5.1"))
     implementation("com.squareup.okhttp3:okhttp")
 
-    implementation("org.apache.commons:commons-lang3:3.20.0")
+    implementation("org.apache.commons:commons-lang3:3.22.0")
     testImplementation("commons-io:commons-io:2.22.0")
 }
 
 java {
+    toolchain.languageVersion.set(JavaLanguageVersion.of(25))
     withJavadocJar()
     withSourcesJar()
 }
@@ -54,8 +55,24 @@ tasks.withType<JavaCompile>().configureEach {
     options.release.set(17)
 }
 
+// All runtimes exercise the packaged library, with no main classes directory on the test classpath.
+val packagedTestClasspath = files(tasks.jar, sourceSets.test.get().output, configurations.testRuntimeClasspath)
 tasks.test {
     useJUnitPlatform()
+    classpath = packagedTestClasspath
+}
+
+for (runtime in listOf(17, 21)) {
+    tasks.register<Test>("testJava$runtime") {
+        group = "verification"
+        description = "Run the test suite against the same JAR on Java $runtime."
+        testClassesDirs = sourceSets.test.get().output.classesDirs
+        classpath = packagedTestClasspath
+        useJUnitPlatform()
+        javaLauncher.set(javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(runtime))
+        })
+    }
 }
 
 checkstyle {

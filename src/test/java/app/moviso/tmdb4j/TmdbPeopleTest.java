@@ -86,7 +86,8 @@ public class TmdbPeopleTest extends AbstractTmdbApiTest<TmdbPeople> {
 
         PersonDb details = getApiToTest().getDetails(123, "en-US", PersonAppendToResponse.values());
         assertNotNull(details);
-        validateAbstractJsonMappingFields(details);
+        validateAbstractJsonMappingFields(details,
+                "app.moviso.tmdb4j.model.people.PersonDb.translations.translations.data.name");
     }
 
     /**
@@ -279,6 +280,7 @@ public class TmdbPeopleTest extends AbstractTmdbApiTest<TmdbPeople> {
 
         Translations translations = getApiToTest().getTranslations(123);
         assertNotNull(translations);
-        validateAbstractJsonMappingFields(translations);
+        validateAbstractJsonMappingFields(translations,
+                "app.moviso.tmdb4j.model.people.Translations.translations.data.name");
     }
 }

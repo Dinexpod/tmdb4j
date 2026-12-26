@@ -42,7 +42,12 @@ public class AbstractJsonMappingValidator {
      * and new items.
      */
     public void validateAll() {
-        validateNullFields();
+        validateAll(Collections.emptyList());
+    }
+
+    /** Allow only fields absent from a particular historical response. */
+    public void validateAll(List<String> optionalFields) {
+        validateNullFields(optionalFields);
         validateEmptyCollections();
         validateNullContainingCollection();
         validateEmptyMaps();

@@ -1,44 +1,10 @@
-# Developer Notes
-## How to do a release?
+# Release checklist
 
-1. Make sure to increase version number in [build.gradle.kts](build.gradle.kts)
-
-2. Document updates in [NEWS.md](NEWS.md)
-
-3. Do the release on GitHub
-
-4. Make sure the following Gradle properties are set
-```
-signing.keyId=
-signing.password=
-signing.secretKeyRingFile=/secring.gpg
-```
-
-5. Publish
-```bash
-gradle publish
-```
-
-5. Close and Release on sonatype
-   1. Go to: [Sonatype](https://s01.oss.sonatype.org/#stagingRepositories)
-   2. Click on the staging repository
-   3. Click on Close
-   4. After checks, you can release
-   5. Click on Release
-
-## Generating a new signing key
-1. Generate the key
-```bash
-gpg --gen-key
-gpg --list-keys --keyid-format short
-```
-
-2. Then register the key on a keyserver
-```bash
-gpg --keyserver keyserver.ubuntu.com --send-keys <keyId>
-```
-
-3. Then export it and move it to project base dir (.gitignore will ignore it)
-```bash
-gpg --export-secret-keys -o secring.gpg
-```
+1. Use JDK 25 for Gradle and install JDKs 17 and 21 for compatibility tests.
+2. Set the release version in `build.gradle.kts` and document API changes in `NEWS.md`.
+3. Run `./gradlew clean build testJava17 testJava21 --continue`. Confirm the Java 17 target in the JAR and the generated Gradle module metadata.
+4. Review the diff, confirm the remote branch and wait for CI on the release commit.
+5. Use a clean checkout of that commit. Configure the existing GnuPG signing key and Central Portal user token outside the repository. The build reads `SONATYPE_USERNAME` and `SONATYPE_PASSWORD` from the environment or user Gradle properties.
+6. Run `./gradlew nmcpZipAllPublications`. Check the coordinates, binary, sources, Javadoc, POM, Gradle module metadata, checksums and signatures. Keep signing material out of the bundle.
+7. Run `./gradlew publishAllPublicationsToCentralPortal` once. This project uses `USER_MANAGED` publishing. Inspect the pending deployment in [Central Portal](https://central.sonatype.com/publishing/deployments). Publish the validated deployment for the exact version. Check its status before retrying any interrupted upload.
+8. Verify the published artifacts against the signed bundle, test resolution from Maven Central and publish the GitHub release for the same commit and version tag.

@@ -78,6 +78,7 @@ public class TmdbMoviesTest extends AbstractTmdbApiTest<TmdbMovies> {
         filteredModel.add("app.moviso.tmdb4j.model.movies.MovieDb.videos");
         filteredModel.add("app.moviso.tmdb4j.model.movies.MovieDb.watchProviders");
 
+        filteredModel.add("app.moviso.tmdb4j.model.movies.MovieDb.originCountry");
         abstractJsonMappingValidator.validateNullFields(filteredModel);
         abstractJsonMappingValidator.validateEmptyCollections();
         abstractJsonMappingValidator.validateNullContainingCollection();
@@ -99,7 +100,8 @@ public class TmdbMoviesTest extends AbstractTmdbApiTest<TmdbMovies> {
 
         MovieDb movie = getApiToTest().getDetails(123, "en-US", MovieAppendToResponse.values());
         assertNotNull(movie);
-        validateAbstractJsonMappingFields(movie);
+        validateAbstractJsonMappingFields(movie,
+                "app.moviso.tmdb4j.model.movies.MovieDb.originCountry");
     }
 
     /**
@@ -230,6 +232,7 @@ public class TmdbMoviesTest extends AbstractTmdbApiTest<TmdbMovies> {
         filteredModel.add("app.moviso.tmdb4j.model.movies.MovieDb.videos");
         filteredModel.add("app.moviso.tmdb4j.model.movies.MovieDb.watchProviders");
 
+        filteredModel.add("app.moviso.tmdb4j.model.movies.MovieDb.originCountry");
         abstractJsonMappingValidator.validateNullFields(filteredModel);
         abstractJsonMappingValidator.validateEmptyCollections();
         abstractJsonMappingValidator.validateNullContainingCollection();
@@ -393,6 +396,6 @@ public class TmdbMoviesTest extends AbstractTmdbApiTest<TmdbMovies> {
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn("<html>Bad Gateway</html>");
 
         TmdbResponseException exception = assertThrowsExactly(TmdbResponseException.class, () -> getApiToTest().getDetails(123, "en-US"));
-        assertEquals("TMDB returned non-JSON response. Body preview=<html>Bad Gateway</html>", exception.getMessage());
+        assertEquals("TMDB returned non-JSON response", exception.getMessage());
     }
 }

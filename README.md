@@ -13,10 +13,6 @@ not be implemented, or current functionality may break. Please point this out by
 issue, or even better, just send us a pull
 request!
 
-It's available via [Maven Central](https://central.sonatype.com/artifact/io.github.dinexpod/tmdb4j).
-Just add it as dependency to your
-project.
-
 It's available via [Maven Central](https://central.sonatype.com/artifact/io.github.dinexpod/tmdb4j). Just add it as dependency to your project.
 
 ## Why this fork exists
@@ -31,6 +27,12 @@ Key changes include:
 - Android-friendly ProGuard / R8 rules
 - Maven Central publishing
 - Ongoing updates for Moviso movie and TV data integrations
+
+## Java compatibility
+
+The library requires Java 17 or newer. CI builds the JAR with JDK 25 and runs the same test suite
+against it on Java 17, 21 and 25. For local development, use JDK 25 and `./gradlew clean build`.
+With all three JDKs installed, run `./gradlew clean build testJava17 testJava21 --continue`.
 
 ## Installation
 
@@ -118,6 +120,34 @@ MovieDb movie = tmdbMovies.getDetails(5353, "en-US", MovieAppendToResponse.value
 To find all methods that use append to response, see the
 `app.moviso.tmdb4j.tools.appendtoresponse.AppendToResponse` interface
 implementations.
+
+#### Get localized images with details (2.1.0)
+
+```java
+MovieDb movie = tmdbApi.getMovies().getDetailsWithImages(
+        550, "uk-UA", new String[]{"uk", "en", "null"}, MovieAppendToResponse.CREDITS);
+Images images = movie.getImages();
+```
+
+The string `"null"` includes artwork without an assigned language. The method appends images automatically.
+The same option is available for series, seasons and episodes. Existing `getDetails` calls keep their signatures.
+
+### Upgrading to 2.1.0
+
+The built-in client makes at most three attempts per GET, including at most one retry after a failed read.
+It respects `Retry-After` and stops if the requested wait exceeds 30 seconds. POST, DELETE and the GET requests
+that create guest sessions and request tokens are never retried automatically. If a write times out, check the remote state before trying again.
+
+A custom `TmdbUrlReader` owns its own retry policy. The mapper calls it once. For a verified not-found
+response, validate HTTP 404 and the complete matching TMDB error document in the reader, then throw
+a typed exception such as `new TmdbResponseException(TmdbResponseCode.RESOURCE_NOT_FOUND)`.
+Returning a JSON string with status code 6, 34 or 37 alone produces an exception without a response
+code. The built-in client also withholds those codes after any failed attempt. Keep the existing record
+on an ambiguous response and check again in a later refresh.
+
+Newly typed properties move from `getNewItems()` to model getters. See [release notes](NEWS.md) for the list.
+Refresh cached Java objects to populate the new fields when upgrading from 2.0.3.
+If your project pins Jackson versions, verify its resolved runtime dependencies against the updated versions.
 
 ### Exception Handling
 
