@@ -1,5 +1,6 @@
 package app.moviso.tmdb4j;
 
+import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
 import app.moviso.tmdb4j.model.movies.changes.ChangeResults;
 import app.moviso.tmdb4j.model.people.ExternalIds;
 import app.moviso.tmdb4j.model.people.PersonDb;
@@ -41,7 +42,13 @@ public class TmdbPeople extends AbstractTmdbApi {
             .addLanguage(language)
             .addAppendToResponses(appendToResponse);
 
-        return mapDetails(apiUrl, PersonDb.class, personId);
+        var details = mapDetails(apiUrl, PersonDb.class, personId);
+        if (details.getName() == null || details.getName().isBlank()) {
+            throw new TmdbResponseException("Missing TMDB person name");
+        }
+        checkAppendedTranslations(details.getTranslations(), appendToResponse);
+
+        return details;
     }
 
     /**
@@ -64,6 +71,20 @@ public class TmdbPeople extends AbstractTmdbApi {
     }
 
     /**
+     * Gets the changes for one person in the supplied date range.
+     *
+     * @param personId the TMDB ID of the person
+     * @param range date bounds, either or both of which can be omitted
+     * @param page the result page
+     * @return changes to this person
+     * @throws TmdbException if the request or response mapping fails
+     */
+    public ChangeResults getChanges(int personId, ChangeRange range, Integer page) throws TmdbException {
+
+        return getChanges(personId, range.startParameter(), range.endParameter(), page);
+    }
+
+    /**
      * <p>Get the combined movie and TV credits that belong to a person.</p>
      * <p>See the <a href="https://developer.themoviedb.org/reference/person-combined-credits">documentation</a> for more info.</p>
      *
@@ -75,7 +96,8 @@ public class TmdbPeople extends AbstractTmdbApi {
     public CombinedPersonCredits getCombinedCredits(int personId, String language) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_PERSON, personId, "combined_credits")
             .addLanguage(language);
-        return mapJsonResult(apiUrl, CombinedPersonCredits.class);
+
+        return mapDetails(apiUrl, CombinedPersonCredits.class, personId);
     }
 
     /**
@@ -128,7 +150,8 @@ public class TmdbPeople extends AbstractTmdbApi {
     public MovieCredits getMovieCredits(int personId, String language) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_PERSON, personId, "movie_credits")
             .addLanguage(language);
-        return mapJsonResult(apiUrl, MovieCredits.class);
+
+        return mapDetails(apiUrl, MovieCredits.class, personId);
     }
 
     /**
@@ -143,7 +166,8 @@ public class TmdbPeople extends AbstractTmdbApi {
     public TvCredits getTvCredits(int personId, String language) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_PERSON, personId, "tv_credits")
             .addLanguage(language);
-        return mapJsonResult(apiUrl, TvCredits.class);
+
+        return mapDetails(apiUrl, TvCredits.class, personId);
     }
 
     /**
@@ -156,6 +180,6 @@ public class TmdbPeople extends AbstractTmdbApi {
      */
     public Translations getTranslations(int personId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_PERSON, personId, "translations");
-        return mapJsonResult(apiUrl, Translations.class);
+        return mapTranslations(apiUrl, Translations.class, personId, Translations::getTranslations);
     }
 }

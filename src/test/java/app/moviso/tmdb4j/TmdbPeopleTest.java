@@ -115,10 +115,10 @@ public class TmdbPeopleTest extends AbstractTmdbApiTest<TmdbPeople> {
     @Test
     public void testGetCombinedCredits() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/people/combined_credits.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/123/combined_credits?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/31/combined_credits?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        CombinedPersonCredits personCredits = getApiToTest().getCombinedCredits(123, "en-US");
+        CombinedPersonCredits personCredits = getApiToTest().getCombinedCredits(31, "en-US");
         assertNotNull(personCredits);
         validateAbstractJsonMappingFields(personCredits);
 
@@ -209,10 +209,10 @@ public class TmdbPeopleTest extends AbstractTmdbApiTest<TmdbPeople> {
     @Test
     public void testGetMovieCredits() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/people/movie_credits.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/123/movie_credits?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/31/movie_credits?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        MovieCredits movieCredits = getApiToTest().getMovieCredits(123, "en-US");
+        MovieCredits movieCredits = getApiToTest().getMovieCredits(31, "en-US");
         assertNotNull(movieCredits);
         validateAbstractJsonMappingFields(movieCredits);
 
@@ -242,10 +242,10 @@ public class TmdbPeopleTest extends AbstractTmdbApiTest<TmdbPeople> {
     @Test
     public void testGetTvCredits() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/people/tv_credits.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/123/tv_credits?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/31/tv_credits?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        TvCredits tvCredits = getApiToTest().getTvCredits(123, "en-US");
+        TvCredits tvCredits = getApiToTest().getTvCredits(31, "en-US");
         assertNotNull(tvCredits);
         validateAbstractJsonMappingFields(tvCredits);
 
@@ -275,10 +275,10 @@ public class TmdbPeopleTest extends AbstractTmdbApiTest<TmdbPeople> {
     @Test
     public void testGetTranslations() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/people/translations.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/123/translations";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/31/translations";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        Translations translations = getApiToTest().getTranslations(123);
+        Translations translations = getApiToTest().getTranslations(31);
         assertNotNull(translations);
         validateAbstractJsonMappingFields(translations,
                 "app.moviso.tmdb4j.model.people.Translations.translations.data.name");

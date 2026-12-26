@@ -15,8 +15,5 @@ mvn -B -ntp -f ci/maven-consumer/pom.xml -Dmaven.repo.local="$work/repo" \
     org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath
 
 classpath=$(cat "$work/classpath")
-javac --release 17 -proc:none -cp "$classpath" -d "$work" ci/maven-consumer/Consumer.java
-for runtime in 17 21 25; do
-    home="JAVA_HOME_${runtime}_X64"
-    "${!home}/bin/java" -cp "$work:$classpath" Consumer
-done
+javac --release 25 -proc:none -cp "$classpath" -d "$work" ci/maven-consumer/Consumer.java
+java -cp "$work:$classpath" Consumer

@@ -14,6 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class JsonUtil {
     public static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
         .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
         .build();
 
     private static final ObjectWriter MAP_WRITER = OBJECT_MAPPER.writerFor(Map.class);

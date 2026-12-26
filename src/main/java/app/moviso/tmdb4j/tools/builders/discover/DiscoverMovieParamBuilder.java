@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import app.moviso.tmdb4j.tools.sortby.DiscoverMovieSortBy;
-import org.apache.commons.lang3.StringUtils;
 
 /**
  * Builder for parameters to build a 'discover movie' parameter map.
@@ -34,7 +33,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder certification(String certification) {
-        if (StringUtils.isBlank(certification)) {
+        if (certification == null || certification.isBlank()) {
             throw new IllegalArgumentException("certification can not be blank");
         }
 
@@ -43,7 +42,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder certificationGte(String certificationGte) {
-        if (StringUtils.isBlank(certificationGte)) {
+        if (certificationGte == null || certificationGte.isBlank()) {
             throw new IllegalArgumentException("certificationGte can not be blank");
         }
 
@@ -52,7 +51,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder certificationLte(String certificationLte) {
-        if (StringUtils.isBlank(certificationLte)) {
+        if (certificationLte == null || certificationLte.isBlank()) {
             throw new IllegalArgumentException("certificationLte can not be blank");
         }
 
@@ -61,7 +60,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder certificationCountry(String certificationCountry) {
-        if (StringUtils.isBlank(certificationCountry)) {
+        if (certificationCountry == null || certificationCountry.isBlank()) {
             throw new IllegalArgumentException("certificationCountry can not be blank");
         }
 
@@ -80,7 +79,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder primaryReleaseDateGte(String primaryReleaseDateGte) {
-        if (StringUtils.isBlank(primaryReleaseDateGte)) {
+        if (primaryReleaseDateGte == null || primaryReleaseDateGte.isBlank()) {
             throw new IllegalArgumentException("primaryReleaseDateGte can not be blank");
         }
 
@@ -89,7 +88,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder primaryReleaseDateLte(String primaryReleaseDateLte) {
-        if (StringUtils.isBlank(primaryReleaseDateLte)) {
+        if (primaryReleaseDateLte == null || primaryReleaseDateLte.isBlank()) {
             throw new IllegalArgumentException("primaryReleaseDateLte can not be blank");
         }
 
@@ -98,7 +97,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder region(String region) {
-        if (StringUtils.isBlank(region)) {
+        if (region == null || region.isBlank()) {
             throw new IllegalArgumentException("region can not be blank");
         }
 
@@ -107,7 +106,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder releaseDateGte(String releaseDateGte) {
-        if (StringUtils.isBlank(releaseDateGte)) {
+        if (releaseDateGte == null || releaseDateGte.isBlank()) {
             throw new IllegalArgumentException("releaseDateGte can not be blank");
         }
 
@@ -116,7 +115,7 @@ public class DiscoverMovieParamBuilder extends DiscoverParamBuilder<DiscoverMovi
     }
 
     public DiscoverMovieParamBuilder releaseDateLte(String releaseDateLte) {
-        if (StringUtils.isBlank(releaseDateLte)) {
+        if (releaseDateLte == null || releaseDateLte.isBlank()) {
             throw new IllegalArgumentException("releaseDateLte can not be blank");
         }
 

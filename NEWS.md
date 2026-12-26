@@ -2,6 +2,16 @@ See
 [releases](https://github.com/dinexpod/tmdb4j/releases)
 for downloads and details
 
+3.0.0
+---
+
+- Require Java 25. Keep OkHttp 5 and Jackson 3. Remove the Commons Lang and SLF4J runtime dependencies.
+- Add bounded virtual-thread movie batches, an ordered cursor with cancellation and a whole-batch timeout, and separate per-item outcomes.
+- Apply one HTTP time budget across queuing, safe retries and response validation. Pace attempts per client, honor rate limits, cap encoded and decoded bytes and expose optional request metrics.
+- Add an HTTP-aware transport interface, typed failure metadata, named movie search filters and LocalDate change ranges. Retain the existing reader and positional calls.
+- Validate standalone and appended translations, profile names and season episode identities. Add optional `TmdbSnapshotGuard` checks before replacing stored profiles, translations and episodes.
+- Reject mismatched credit IDs, fractional values for integer fields, ambiguous framing and damaged compressed responses. Review the [migration guide](README.md#upgrading-to-300) before upgrading.
+
 2.1.2
 ---
 

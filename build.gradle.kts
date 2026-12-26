@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.github.dinexpod"
-version = "2.1.2"
+version = "3.0.0"
 
 repositories {
     mavenCentral()
@@ -15,10 +15,6 @@ repositories {
 
 dependencies {
     val lombok = "org.projectlombok:lombok:1.18.48"
-
-    // logging
-    implementation(platform("org.slf4j:slf4j-bom:2.0.18"))
-    implementation("org.slf4j:slf4j-api")
 
     // testing
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
@@ -41,7 +37,6 @@ dependencies {
     implementation(platform("com.squareup.okhttp3:okhttp-bom:5.5.1"))
     implementation("com.squareup.okhttp3:okhttp")
 
-    implementation("org.apache.commons:commons-lang3:3.22.0")
     testImplementation("commons-io:commons-io:2.22.0")
 }
 
@@ -52,27 +47,14 @@ java {
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    options.release.set(17)
+    options.release.set(25)
 }
 
-// All runtimes exercise the packaged library, with no main classes directory on the test classpath.
+// Exercise the packaged library, with no main classes directory on the test classpath.
 val packagedTestClasspath = files(tasks.jar, sourceSets.test.get().output, configurations.testRuntimeClasspath)
 tasks.test {
     useJUnitPlatform()
     classpath = packagedTestClasspath
-}
-
-for (runtime in listOf(17, 21)) {
-    tasks.register<Test>("testJava$runtime") {
-        group = "verification"
-        description = "Run the test suite against the same JAR on Java $runtime."
-        testClassesDirs = sourceSets.test.get().output.classesDirs
-        classpath = packagedTestClasspath
-        useJUnitPlatform()
-        javaLauncher.set(javaToolchains.launcherFor {
-            languageVersion.set(JavaLanguageVersion.of(runtime))
-        })
-    }
 }
 
 checkstyle {

@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import app.moviso.tmdb4j.tools.sortby.DiscoverTvSortBy;
-import org.apache.commons.lang3.StringUtils;
 
 /**
  * Builder for parameters to build a 'discover tv' parameter map.
@@ -29,7 +28,7 @@ public class DiscoverTvParamBuilder extends DiscoverParamBuilder<DiscoverTvParam
     }
 
     public DiscoverTvParamBuilder airDateGte(String airDateGte) {
-        if (StringUtils.isBlank(airDateGte)) {
+        if (airDateGte == null || airDateGte.isBlank()) {
             throw new IllegalArgumentException("airDateGte can not be null");
         }
 
@@ -38,7 +37,7 @@ public class DiscoverTvParamBuilder extends DiscoverParamBuilder<DiscoverTvParam
     }
 
     public DiscoverTvParamBuilder airDateLte(String airDateLte) {
-        if (StringUtils.isBlank(airDateLte)) {
+        if (airDateLte == null || airDateLte.isBlank()) {
             throw new IllegalArgumentException("airDateLte can not be null");
         }
 
@@ -52,7 +51,7 @@ public class DiscoverTvParamBuilder extends DiscoverParamBuilder<DiscoverTvParam
     }
 
     public DiscoverTvParamBuilder firstAirDateGte(String firstAirDateGte) {
-        if (StringUtils.isBlank(firstAirDateGte)) {
+        if (firstAirDateGte == null || firstAirDateGte.isBlank()) {
             throw new IllegalArgumentException("firstAirDateGte can not be null");
         }
 
@@ -61,7 +60,7 @@ public class DiscoverTvParamBuilder extends DiscoverParamBuilder<DiscoverTvParam
     }
 
     public DiscoverTvParamBuilder firstAirDateLte(String firstAirDateLte) {
-        if (StringUtils.isBlank(firstAirDateLte)) {
+        if (firstAirDateLte == null || firstAirDateLte.isBlank()) {
             throw new IllegalArgumentException("firstAirDateLte can not be null");
         }
 
@@ -85,7 +84,7 @@ public class DiscoverTvParamBuilder extends DiscoverParamBuilder<DiscoverTvParam
     }
 
     public DiscoverTvParamBuilder timezone(String timezone) {
-        if (StringUtils.isBlank(timezone)) {
+        if (timezone == null || timezone.isBlank()) {
             throw new IllegalArgumentException("timezone can not be null");
         }
 

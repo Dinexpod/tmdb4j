@@ -18,13 +18,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Install test runtimes and select JDK 25 for the build
+      - name: Install JDK 25
         uses: actions/setup-java@v5
         with:
-          java-version: |
-            17
-            21
-            25
+          java-version: 25
           distribution: temurin
 
       - name: Setup Gradle
@@ -32,15 +29,13 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Build with JDK 25 and test the same JAR on Java 25, 17 and 21
-        run: >-
-          ./gradlew clean build testJava17 testJava21 generatePomFileForMavenJavaPublication --continue --no-daemon
-          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+      - name: Build and test the packaged JAR on Java 25
+        run: ./gradlew clean build generatePomFileForMavenJavaPublication --continue --no-daemon
 
-      - name: Verify the default HTTP client in a clean Maven consumer on Java 17, 21 and 25
+      - name: Verify the default HTTP client in a clean Maven consumer
         run: bash ci/maven-consumer/check.sh
 
-      - name: Report compatibility results
+      - name: Report test results
         if: always()
         shell: python
         run: |
@@ -48,11 +43,10 @@ jobs:
           import pathlib
           import xml.etree.ElementTree as ET
 
+          suites = [ET.parse(p).getroot() for p in pathlib.Path("build/test-results/test").glob("TEST-*.xml")]
+          total, failed, errors, skipped = (sum(int(s.get(k, "0")) for s in suites)
+                                            for k in ("tests", "failures", "errors", "skipped"))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
-              for runtime, task in [(17, "testJava17"), (21, "testJava21"), (25, "test")]:
-                  suites = [ET.parse(p).getroot() for p in pathlib.Path("build/test-results", task).glob("TEST-*.xml")]
-                  total, failed, errors, skipped = (sum(int(s.get(k, "0")) for s in suites)
-                                                    for k in ("tests", "failures", "errors", "skipped"))
-                  print(f"- Java {runtime} — {total} tests, {failed} failures, {errors} errors, {skipped} skipped", file=report)
-                  if not total:
-                      raise SystemExit(f"No test results found for Java {runtime}")
+              print(f"- Java 25 — {total} tests, {failed} failures, {errors} errors, {skipped} skipped", file=report)
+          if not total:
+              raise SystemExit("No test results found for Java 25")

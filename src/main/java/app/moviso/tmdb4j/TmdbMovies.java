@@ -1,6 +1,9 @@
 package app.moviso.tmdb4j;
 
+import java.time.Duration;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
 
 import app.moviso.tmdb4j.model.core.AccountStates;
 import app.moviso.tmdb4j.model.core.MovieResultsPage;
@@ -55,6 +58,45 @@ public class TmdbMovies extends AbstractTmdbApi {
     }
 
     /**
+     * Reads movie details on virtual threads, with at most {@code parallelism} operations in flight.
+     * The client shares its own HTTP limits across all operations. Custom readers must support concurrent
+     * calls and interruption. Each occurrence of a movie ID gets an independent result, even on failure.
+     * Invalid or suspended API keys stop new requests. Skipped IDs carry that code and zero attempts.
+     *
+     * @param movieIds positive movie IDs, in the desired result order
+     * @param language optional language of the details
+     * @param parallelism number of concurrent reads, from 1 to 256
+     * @param sections optional additional sections, at most 20
+     * @return an unmodifiable list in input order, including duplicates and per-item failures
+     * @throws InterruptedException if the caller is interrupted, after cancelling and joining outstanding reads
+     * @throws IllegalArgumentException if any ID is non-positive, parallelism is out of range or too many sections are requested
+     * @throws NullPointerException if the list, a movie ID or an individual section is null
+     */
+    public List<MovieDetailResult> getDetailsBatch(List<Integer> movieIds, String language, int parallelism,
+                                                   MovieAppendToResponse... sections) throws InterruptedException {
+
+        return MovieDetailBatch.read(this, movieIds, language, parallelism, sections);
+    }
+
+    /**
+     * Opens a lazy, input-ordered cursor. Use try-with-resources to cancel pending work on early exit.
+     * No ID is pulled until the first result is requested. The window includes completed but undelivered results.
+     * A rejected API key stops further input consumption after draining the accepted window.
+     *
+     * @param movieIds a non-blocking source of positive IDs, owned by the caller
+     * @param language optional language of the details
+     * @param parallelism maximum undelivered IDs, from 1 to 256
+     * @param timeout positive time budget for the entire cursor, including time between reads, up to one day
+     * @param sections optional additional sections, at most 20
+     * @return a cursor for a single consumer, using the same HTTP limits as ordinary detail calls
+     */
+    public MovieDetailCursor openDetailsBatch(Iterator<Integer> movieIds, String language, int parallelism,
+                                              Duration timeout, MovieAppendToResponse... sections) {
+
+        return new MovieDetailCursor(this, movieIds, language, parallelism, timeout, sections);
+    }
+
+    /**
      * Gets details with images and optional additional sections. The image language filter is separate
      * from the language of the description. Use the literal "null" for images without a language.
      *
@@ -78,7 +120,10 @@ public class TmdbMovies extends AbstractTmdbApi {
             .addAppendToResponses(appendToResponse)
             .addQueryParamCommandSeparated("include_image_language", imageLanguages);
 
-        return mapDetails(apiUrl, MovieDb.class, movieId);
+        var details = mapDetails(apiUrl, MovieDb.class, movieId);
+        checkAppendedTranslations(details.getTranslations(), appendToResponse);
+
+        return details;
     }
 
     /**
@@ -132,6 +177,12 @@ public class TmdbMovies extends AbstractTmdbApi {
         return mapJsonResult(apiUrl, ChangeResults.class);
     }
 
+    /** Retrieves the movie changes for an inclusive calendar range. */
+    public ChangeResults getChanges(int movieId, ChangeRange range, Integer page) throws TmdbException {
+
+        return getChanges(movieId, range.startParameter(), range.endParameter(), page);
+    }
+
     /**
      * <p>Get the credits for a movie.</p>
      * <p>See the <a href="https://developer.themoviedb.org/reference/movie-credits">documentation</a> for more info.</p>
@@ -144,7 +195,8 @@ public class TmdbMovies extends AbstractTmdbApi {
     public Credits getCredits(int movieId, String language) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_MOVIE, movieId, "credits")
             .addLanguage(language);
-        return mapJsonResult(apiUrl, Credits.class);
+
+        return mapDetails(apiUrl, Credits.class, movieId);
     }
 
     /**
@@ -293,7 +345,7 @@ public class TmdbMovies extends AbstractTmdbApi {
      */
     public Translations getTranslations(int movieId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_MOVIE, movieId, "translations");
-        return mapJsonResult(apiUrl, Translations.class);
+        return mapTranslations(apiUrl, Translations.class, movieId, Translations::getTranslations);
     }
 
     /**

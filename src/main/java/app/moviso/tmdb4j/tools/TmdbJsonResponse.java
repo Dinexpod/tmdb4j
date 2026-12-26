@@ -62,6 +62,8 @@ public final class TmdbJsonResponse {
         TmdbResponseCode code = null;
         Boolean success = null;
         boolean hasData = false;
+        int parentId = 0;
+        int translationId = -1;
         while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
             String name = parser.currentName();
             JsonToken value = parser.nextToken();
@@ -71,6 +73,14 @@ public final class TmdbJsonResponse {
                     if (value == JsonToken.VALUE_NUMBER_FLOAT) {
                         throw new TmdbResponseException("Invalid fractional TMDB identifier");
                     }
+                    if (name.equals("id") && value == JsonToken.VALUE_NUMBER_INT && parser.getNumberValue() instanceof Integer id) {
+                        parentId = id;
+                    }
+                    hasData = true;
+                }
+                case "translations" -> {
+                    boolean standalone = url != null && URI.create(url).getPath().endsWith("/translations");
+                    translationId = TranslationDocument.read(parser, standalone);
                     hasData = true;
                 }
                 case "status_code" -> {
@@ -100,6 +110,9 @@ public final class TmdbJsonResponse {
         }
         if (parser.currentToken() != JsonToken.END_OBJECT || (!hasData && success == null && code == null)) {
             throw new TmdbResponseException("Incomplete TMDB response");
+        }
+        if (translationId >= 0 && (parentId <= 0 || translationId > 0 && translationId != parentId)) {
+            throw new TmdbResponseException("Missing or mismatched TMDB translation ID");
         }
         if (code != null && success != null && success != code.isSuccess()) {
             throw new TmdbResponseException("Conflicting TMDB response status");

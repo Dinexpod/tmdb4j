@@ -1,12 +1,9 @@
 module app.moviso.tmdb4j {
     requires static lombok;
-    requires org.slf4j;
-    requires org.apache.commons.lang3;
     requires transitive com.fasterxml.jackson.annotation;
     requires transitive tools.jackson.core;
     requires transitive tools.jackson.databind;
     requires okhttp3;
-    requires jdk.crypto.cryptoki;
 
     opens app.moviso.tmdb4j.model.account to tools.jackson.databind;
     opens app.moviso.tmdb4j.model.authentication to tools.jackson.databind;

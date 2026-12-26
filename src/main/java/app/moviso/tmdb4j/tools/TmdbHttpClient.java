@@ -1,38 +1,26 @@
 package app.moviso.tmdb4j.tools;
 
-import java.io.IOException;
-import java.net.ProtocolException;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
-import lombok.AllArgsConstructor;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
-import okhttp3.Protocol;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import static app.moviso.tmdb4j.tools.TmdbResponseCode.REQUEST_LIMIT_EXCEEDED;
 
 /**
- * Reads complete JSON documents from TMDB. Only GET requests are eligible for retries.
+ * Thread-safe OkHttp reader. Reuse an instance to share admission limits between operations.
+ * Only safe GETs can be retried. No redirects or implicit connection retries are allowed.
  */
-@AllArgsConstructor
 public class TmdbHttpClient implements TmdbUrlReader {
-    private static final Logger LOGGER = LoggerFactory.getLogger(TmdbHttpClient.class);
-
-    private static final int MAX_ATTEMPTS = 3;
     private static final long MAX_RETRY_DELAY_MILLIS = 30_000;
     private static final String RETRY_AFTER = "Retry-After";
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
@@ -45,11 +33,21 @@ public class TmdbHttpClient implements TmdbUrlReader {
                 // OkHttp can replay these responses even with connection retries disabled.
                 if (response.code() == 421) {
                     response.close();
-                    throw new ProtocolException("Misdirected TMDB request");
+                    throw new TmdbExchange.MisdirectedRequest();
                 }
-                if (response.code() == 503 && response.header(RETRY_AFTER, "").matches("0+")) {
+                if (response.code() == 503) {
+                    String wait = response.header(RETRY_AFTER, "");
+                    // OkHttp handles zero itself and parses numeric values as signed ints.
+                    if (wait.matches("0+")) {
 
-                    return response.newBuilder().removeHeader(RETRY_AFTER).build();
+                        return response.newBuilder().header(RETRY_AFTER, "Thu, 01 Jan 1970 00:00:00 GMT").build();
+                    }
+                    if (wait.matches("[0-9]{10,}")) {
+                        long delay = retryDelayMillis(wait, 1, Instant.now());
+                        long seconds = Math.min(Integer.MAX_VALUE, TimeUnit.MILLISECONDS.toSeconds(delay));
+
+                        return response.newBuilder().header(RETRY_AFTER, Long.toString(seconds)).build();
+                    }
                 }
 
                 return response;
@@ -57,77 +55,129 @@ public class TmdbHttpClient implements TmdbUrlReader {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
-            .callTimeout(60, TimeUnit.SECONDS)
             .build();
 
     private final String apiKey;
+    private final TmdbClientOptions options;
+    private final RequestGate gate;
+
+    /** Creates a client using the default admission and response limits. */
+    public TmdbHttpClient(String apiKey) {
+        this(apiKey, TmdbClientOptions.defaults());
+    }
+
+    /** Creates an independent admission gate while sharing OkHttp connections. */
+    public TmdbHttpClient(String apiKey, TmdbClientOptions options) {
+        this.apiKey = Objects.requireNonNull(apiKey, "apiKey");
+        this.options = Objects.requireNonNull(options, "options");
+        this.gate = new RequestGate(options);
+    }
 
     @Override
     public String readUrl(String url, String jsonBody, RequestType requestType) throws TmdbResponseException {
-        Request request = buildRequest(url, jsonBody, requestType);
-        // These two GET endpoints create credentials. Never replay an ambiguous result.
-        String path = request.url().encodedPath();
-        boolean canRetry = requestType == RequestType.GET
-                && !path.endsWith("/authentication/guest_session/new") && !path.endsWith("/authentication/token/new");
+
+        return readResponse(url, jsonBody, requestType).body();
+    }
+
+    /** Returns a validated document with its HTTP metadata, or throws a classified failure. */
+    public TmdbHttpResponse readResponse(String url, String jsonBody, RequestType method) throws TmdbResponseException {
+        long started = System.nanoTime();
+        Request request = buildRequest(url, jsonBody, method);
+        try {
+            TmdbHttpResponse result = execute(request, started + options.timeout().toNanos());
+            observe(request, method, TmdbOutcome.SUCCESS, result.status(), result.attempts(), started);
+
+            return result;
+        }
+        catch (TmdbResponseException failure) {
+            observe(request, method, failure.getOutcome(), failure.getHttpStatus(), failure.getAttempts(), started);
+            throw failure;
+        }
+    }
+
+    private TmdbHttpResponse execute(Request request, long deadline) throws TmdbResponseException {
+        boolean safe = canRetry(request);
         boolean retriedReadFailure = false;
+        int attempts = 0;
+        try {
+            while (true) {
+                gate.acquire(deadline);
+                TmdbResponseException failure;
+                boolean readFailure;
+                try {
+                    var exchange = new TmdbExchange(HTTP_CLIENT.newCall(request), attempts + 1, options.maxResponseBytes());
+                    RequestGate.remaining(deadline);
+                    if (Thread.interrupted()) {
+                        throw new InterruptedException();
+                    }
+                    attempts++;
+                    try {
 
-        for (int attempt = 1; ; attempt++) {
-            long started = System.nanoTime();
-            int status = 0;
-            String retryAfter = null;
-            TmdbResponseException failure;
-            boolean readFailure = false;
-
-            try (Response response = HTTP_CLIENT.newCall(request).execute()) {
-                status = response.code();
-                retryAfter = response.header(RETRY_AFTER);
-                if (status == 206 || response.header("Content-Range") != null) {
-                    throw new TmdbResponseException("TMDB returned a partial response");
+                        return exchange.execute(deadline);
+                    }
+                    catch (TmdbResponseException error) {
+                        RequestGate.remaining(deadline);
+                        failure = error;
+                        readFailure = exchange.readFailed();
+                        if (error.getOutcome() == TmdbOutcome.RATE_LIMITED || error.getHttpStatus() == 429) {
+                            gate.coolDown(retryDelay(error, attempts));
+                        }
+                    }
                 }
-                if (status == 404 && !hasDefiniteFraming(response)) {
-                    throw new TmdbResponseException("Unconfirmed TMDB resource status");
+                finally {
+                    gate.release();
                 }
-
-                ByteBuffer bytes = ByteBuffer.wrap(response.body().bytes());
-                String body = StandardCharsets.UTF_8.newDecoder().decode(bytes).toString();
-                TmdbResponseCode code = TmdbJsonResponse.readStatus(body, url);
-                if (response.isSuccessful() && (code == null || code.isSuccess())) {
-
-                    return body;
+                int status = failure.getHttpStatus();
+                boolean retryable = isTransient(status) || failure.getOutcome() == TmdbOutcome.RATE_LIMITED
+                        || readFailure && !retriedReadFailure;
+                if (!safe || attempts >= options.maxAttempts() || !retryable || failure.getOutcome() == TmdbOutcome.REJECTED) {
+                    throw failure;
                 }
-
-                failure = responseFailure(status, code, attempt);
-            }
-            catch (IOException | TmdbResponseException exception) {
-                readFailure = status == 0 || (status >= 200 && status < 300);
-                failure = new TmdbResponseException("TMDB response could not be read. HTTP status=" + status);
-            }
-            catch (IllegalArgumentException exception) {
-                throw new TmdbResponseException("Invalid TMDB response headers");
-            }
-            finally {
-                LOGGER.debug("TMDB {} status={} attempt={} elapsedMs={}", requestType, status, attempt,
-                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
-            }
-
-            boolean retryable = isTransient(status) || failure.getResponseCode() == REQUEST_LIMIT_EXCEEDED
-                    || (readFailure && !retriedReadFailure);
-            if (!canRetry || attempt >= MAX_ATTEMPTS || !retryable) {
-                throw failure;
-            }
-            retriedReadFailure |= readFailure;
-            long delay = retryDelayMillis(retryAfter, attempt, Instant.now());
-            if (delay > MAX_RETRY_DELAY_MILLIS) {
-                // Never retry earlier than requested when the wait exceeds this client's budget.
-                throw failure;
-            }
-            try {
+                retriedReadFailure |= readFailure;
+                long delay = retryDelay(failure, attempts).toMillis();
+                if (delay > MAX_RETRY_DELAY_MILLIS || TimeUnit.MILLISECONDS.toNanos(delay) >= RequestGate.remaining(deadline)) {
+                    throw failure;
+                }
                 Thread.sleep(delay);
             }
-            catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                throw new TmdbResponseException("TMDB retry interrupted");
-            }
+        }
+        catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new TmdbResponseException("TMDB request cancelled", null, TmdbOutcome.CANCELLED, 0, attempts, null);
+        }
+        catch (TimeoutException timeout) {
+            throw new TmdbResponseException("TMDB deadline exceeded", null, TmdbOutcome.TIMEOUT, 0, attempts, null);
+        }
+    }
+
+    private static Duration retryDelay(TmdbResponseException failure, int attempts) {
+
+        return failure.getRetryAfter() == null ? Duration.ofMillis(attempts * 500L) : failure.getRetryAfter();
+    }
+
+    private static boolean canRetry(Request request) {
+        // Avoid ambiguous replays for token and guest session creation, including escaped and trailing slashes.
+        String path = String.join("/", request.url().pathSegments()).replaceAll("/+$", "");
+
+        return request.method().equals("GET") && !path.endsWith("authentication/guest_session/new")
+                && !path.endsWith("authentication/token/new");
+    }
+
+    private void observe(Request request, RequestType method, TmdbOutcome outcome, int status, int attempts, long started) {
+        var segments = request.url().pathSegments();
+        String group = segments.getFirst().equals("3") && segments.size() > 1 ? segments.get(1) : segments.getFirst();
+        String operation = switch (group) {
+            case "authentication", "account", "guest_session", "configuration", "movie", "tv", "person", "credit",
+                    "collection", "company", "network", "list", "search", "discover", "genre", "review", "keyword",
+                    "trending", "watch", "find", "certification" -> group;
+            default -> "other";
+        };
+        try {
+            options.listener().accept(new TmdbRequestEvent(operation, method, outcome, status, attempts,
+                    Duration.ofNanos(System.nanoTime() - started)));
+        }
+        catch (RuntimeException ignored) {
+            // Instrumentation failures must never change a request result or lead to a second write.
         }
     }
 
@@ -138,7 +188,7 @@ public class TmdbHttpClient implements TmdbUrlReader {
                     .header("Authorization", "Bearer " + apiKey)
                     .header("Accept", "application/json")
                     .header("Content-Type", "application/json")
-                    .header("Accept-Encoding", "identity");
+                    .header("Accept-Encoding", "gzip");
 
             if (requestType != RequestType.GET) {
                 builder.method(requestType.name(), RequestBody.create(jsonBody == null ? "" : jsonBody, JSON));
@@ -147,45 +197,8 @@ public class TmdbHttpClient implements TmdbUrlReader {
             return builder.build();
         }
         catch (IllegalArgumentException exception) {
-            throw new TmdbResponseException("Invalid TMDB request");
+            throw new TmdbResponseException("Invalid TMDB request", null, TmdbOutcome.REJECTED, 0, 0, null);
         }
-    }
-
-    // HTTP/1.x connection close alone cannot distinguish completion from a dropped connection.
-    // OkHttp checks the declared length, final chunk or HTTP/2 end of stream when bytes() reads the body.
-    private static boolean hasDefiniteFraming(Response response) {
-        List<String> encodings = response.headers("Content-Encoding");
-        if (!encodings.isEmpty() && (encodings.size() != 1 || !"identity".equalsIgnoreCase(encodings.get(0)))) {
-
-            return false;
-        }
-        List<String> lengths = response.headers("Content-Length");
-        List<String> transfers = response.headers("Transfer-Encoding");
-        if (!transfers.isEmpty()) {
-
-            return response.protocol() == Protocol.HTTP_1_1 && lengths.isEmpty()
-                    && transfers.size() == 1 && "chunked".equalsIgnoreCase(transfers.get(0));
-        }
-        if (!lengths.isEmpty()) {
-
-            return lengths.size() == 1 && lengths.get(0).matches("[0-9]+") && response.body().contentLength() >= 0;
-        }
-
-        return response.protocol() == Protocol.HTTP_2 || response.protocol() == Protocol.H2_PRIOR_KNOWLEDGE;
-    }
-
-    private static TmdbResponseException responseFailure(int status, TmdbResponseCode code, int attempt) {
-        // Consumers may delete records on a not-found status. Only a clean first 404 is authoritative.
-        if (code != null && code.getHttpStatus() == 404 && (status != 404 || attempt != 1)) {
-
-            return new TmdbResponseException("Unconfirmed TMDB resource status. HTTP status=" + status);
-        }
-        if (code != null && !code.isSuccess() && (status == code.getHttpStatus() || (status >= 200 && status < 300))) {
-
-            return new TmdbResponseException(code);
-        }
-
-        return new TmdbResponseException("TMDB request failed. HTTP status=" + status);
     }
 
     private static boolean isTransient(int status) {

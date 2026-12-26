@@ -1,5 +1,7 @@
 package app.moviso.tmdb4j;
 
+import java.util.Objects;
+
 import app.moviso.tmdb4j.model.core.MovieResultsPage;
 import app.moviso.tmdb4j.model.core.TvSeriesResultsPage;
 import app.moviso.tmdb4j.model.core.multi.MultiResultsPage;
@@ -88,6 +90,21 @@ public class TmdbSearch extends AbstractTmdbApi {
     }
 
     /**
+     * Searches for movies using named filters, for example
+     * {@code searchMovie(MovieSearch.query("Dune").primaryReleaseYear(2021).build())}.
+     *
+     * @param search the immutable search parameters
+     * @return the matching movies
+     * @throws TmdbException if the request or response mapping fails
+     */
+    public MovieResultsPage searchMovie(MovieSearch search) throws TmdbException {
+        Objects.requireNonNull(search, "search");
+
+        return searchMovie(search.query(), search.includeAdult(), search.language(), Objects.toString(search.primaryReleaseYear(), null),
+                search.page(), search.region(), Objects.toString(search.year(), null));
+    }
+
+    /**
      * <p>Search for movies by their original, translated and alternative titles.</p>
      * <p>See the <a href="https://developer.themoviedb.org/reference/search-movie">documentation</a> for more info.</p>
      *
@@ -111,6 +128,7 @@ public class TmdbSearch extends AbstractTmdbApi {
             .addQueryParam("year", year)
             .addLanguage(language)
             .addPage(page);
+
         return mapJsonResult(apiUrl, MovieResultsPage.class);
     }
 

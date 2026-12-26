@@ -86,6 +86,8 @@ public class TmdbTvEpisodes extends AbstractTmdbApi {
             throw new TmdbResponseException("Missing or mismatched TMDB episode number");
         }
 
+        checkAppendedTranslations(episode.getTranslations(), appendToResponse);
+
         return episode;
     }
 
@@ -195,7 +197,10 @@ public class TmdbTvEpisodes extends AbstractTmdbApi {
         throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(
             TMDB_METHOD_TV, seriesId, TMDB_METHOD_TV_SEASON, seasonNumber, TMDB_METHOD_TV_EPISODE, episodeNumber, "translations");
-        return mapJsonResult(apiUrl, Translations.class);
+        var section = mapTranslations(apiUrl, Translations.class, null, Translations::getTranslations);
+        checkTranslationParent(section, seriesId, seasonNumber, episodeNumber);
+
+        return section;
     }
 
     /**

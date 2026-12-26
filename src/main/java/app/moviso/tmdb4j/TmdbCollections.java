@@ -66,6 +66,6 @@ public class TmdbCollections extends AbstractTmdbApi {
      */
     public List<Translation> getTranslations(Integer collectionId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_COLLECTION, collectionId, "translations");
-        return mapJsonResult(apiUrl, Translations.class).getTranslations();
+        return mapTranslations(apiUrl, Translations.class, collectionId, Translations::getTranslations).getTranslations();
     }
 }

@@ -90,7 +90,7 @@ public class TmdbCollectionsTest extends AbstractTmdbApiTest<TmdbCollections> {
      */
     @Test
     public void testGetTranslations() throws IOException, TmdbException {
-        int collectionId = 1;
+        int collectionId = 10;
 
         String body = TestUtils.readTestFile("api_responses/collections/translations.json");
         String url = TMDB_API_BASE_URL + TMDB_METHOD_COLLECTION + "/" + collectionId + "/translations";

@@ -24,16 +24,16 @@ Key changes include:
 - Updated API structure under `app.moviso.tmdb4j`
 - Extended TMDb API coverage
 - Improved exception handling
-- Android-friendly ProGuard / R8 rules
+- Packaged shrinker rules for model classes
 - Maven Central publishing
 - Ongoing updates for Moviso movie and TV data integrations
 
 ## Java compatibility
 
-The library requires Java 17 or newer. CI builds the JAR with JDK 25 and runs the same test suite
-against it on Java 17, 21 and 25. For local development, use JDK 25 and `./gradlew clean build`.
-With all three JDKs installed, run `./gradlew clean build testJava17 testJava21 --continue`.
-CI also runs a standalone Maven consumer against a local HTTP server on all three runtimes.
+tmdb4j 3.0.0 requires Java 25. Build it with JDK 25 using
+`./gradlew clean build generatePomFileForMavenJavaPublication`. Run
+`bash ci/maven-consumer/check.sh` to exercise the packaged JAR and its Maven dependencies.
+For Java 17 and 21, use **2.1.2**. Android compatibility has not been verified for 3.x.
 
 ## Installation
 
@@ -47,7 +47,7 @@ by the default client. This also applies to builds that use only POM metadata.
 
 ```kotlin
 dependencies {
-    implementation("io.github.dinexpod:tmdb4j:{version}")
+    implementation("io.github.dinexpod:tmdb4j:3.0.0")
 }
 ```
 
@@ -61,7 +61,7 @@ dependencies {
 <dependency>
     <groupId>io.github.dinexpod</groupId>
     <artifactId>tmdb4j</artifactId>
-    <version>{version}</version>
+    <version>3.0.0</version>
 </dependency>
 ```
 
@@ -118,7 +118,7 @@ values.
 TmdbMovies tmdbMovies = tmdbApi.getMovies();
 
 MovieDb movie = tmdbMovies.getDetails(5353, "en-US", MovieAppendToResponse.IMAGES, MovieAppendToResponse.VIDEOS);
-MovieDb movie = tmdbMovies.getDetails(5353, "en-US", MovieAppendToResponse.values());
+MovieDb allSections = tmdbMovies.getDetails(5353, "en-US", MovieAppendToResponse.values());
 ```
 
 To find all methods that use append to response, see the
@@ -135,6 +135,144 @@ Images images = movie.getImages();
 
 The string `"null"` includes artwork without an assigned language. The method appends images automatically.
 The same option is available for series, seasons and episodes. Existing `getDetails` calls keep their signatures.
+
+### Upgrading to 3.0.0
+
+Run both the build and the application on **Java 25**. Existing single-resource calls, model
+getters, and `TmdbUrlReader` integrations are retained. Applications using SLF4J or Apache
+Commons Lang directly should declare their own dependencies. The built-in client uses OkHttp 5
+and Jackson 3. No preview features are needed.
+
+#### Set a shared request budget
+
+Reuse one client across threads and endpoints. The following example lowers the defaults for a
+small background job. Import `TmdbClientOptions` from `app.moviso.tmdb4j.tools` and `Duration`
+from `java.time`.
+
+```java
+var options = TmdbClientOptions.defaults()
+        .withTimeout(Duration.ofSeconds(15))
+        .withMaxConcurrentRequests(4)
+        .withRequestsPerSecond(10)
+        .withMaxAttempts(2)
+        .withListener(event -> System.out.println(event));
+var api = new TmdbApi(System.getenv("TMDB_READ_TOKEN"), options);
+```
+
+The defaults are eight concurrent attempts, 30 starts per second, at most three attempts on
+safe reads and 60 seconds per HTTP operation. These are local limits. A separate client or
+process has its own budget. All attempts, including retries, go through the same gate. A 429
+pauses new starts on that client. A wait above 30 seconds or beyond the remaining budget
+returns control to the caller. There is no automatic replay of writes, guest session creation
+or request token creation. Check remote state before retrying an ambiguous write.
+
+The timeout covers admission, HTTP, body validation and retry delays. DTO mapping and the
+listener run outside this budget. The listener receives a low-cardinality operation group,
+method, outcome, status, attempts and duration. It runs on the calling thread. Keep it fast
+and thread-safe. Request parameters, response bodies and tokens are excluded from these events.
+
+The default response size limit is 16 MiB, applied separately to the encoded and decoded body.
+Adjust it with `withMaxResponseBytes` for large responses. Allow enough memory for concurrent
+responses, JSON strings, and mapped models. HTTP/1.x responses require a clear length or complete
+chunked framing. Malformed UTF-8, truncated gzip, trailing data and fractional values for
+integer fields are rejected. Check your fixtures and custom providers before upgrading.
+Movie, series and person credit lookups also require a matching parent ID.
+
+#### Protect stored translations and episodes
+
+Standalone translations for a movie, person, series or collection must identify the requested
+entity. Seasons and episodes have independent IDs. Their translation endpoints check the
+positive resource ID and any supplied parent coordinates. When the caller knows the season
+or episode ID, compare it with the returned ID before saving. Appended translations may
+omit their own ID. A supplied ID must match the detail object. A requested section must
+be present, with one data object per distinct language and country pair.
+
+Person details require a name. Season details require an episode list with distinct episode
+numbers and IDs. Empty lists can be legitimate. A single reply cannot establish whether an
+existing translation or episode has actually been removed.
+
+For replacement imports, compare the candidate with a separate, trusted snapshot **before**
+writing. Use the same language and requested sections across reads.
+
+```java
+var current = api.getPeople().getTranslations(personId);
+TmdbSnapshotGuard.requirePersonTranslations(previousTranslations, current);
+
+var season = api.getTvSeasons().getDetails(seriesId, seasonNumber, "uk-UA");
+TmdbSnapshotGuard.requireSeasonEpisodes(previousSeason, season);
+```
+
+Use `requirePersonDetails(previous, current)` to also check the profile biography and any
+previously appended translations. Each guard throws `TmdbResponseException` with outcome
+`INCOMPLETE` and no TMDB error code on an unsafe replacement. Keep the previous data and
+verify the change separately, including possible renumbering. The guards have no database
+access, store no history and issue no further requests. They accept additions, reordering
+and edits to nonempty text. They cannot certify that a first snapshot is exhaustive.
+
+#### Read multiple movies
+
+```java
+var ids = List.of(550, 603, 550);
+var movies = api.getMovies();
+var results = movies.getDetailsBatch(ids, "uk-UA", 4, MovieAppendToResponse.CREDITS);
+for (var result : results) {
+    switch (result) {
+        case MovieDetailResult.Success item -> System.out.println(item.movie().getTitle());
+        case MovieDetailResult.Failure item -> System.out.println(item.movieId() + " unavailable");
+    }
+}
+```
+
+The list preserves order and duplicates. Each position receives a success or a checked failure.
+The batch uses virtual threads, with a window of 1–256 entries. On TMDB code 7 or 10 it stops
+scheduling new requests and reports skipped entries with zero attempts. Other batches are
+independent. Propagate `InterruptedException` or restore the interrupt flag after handling it.
+
+For a large source, use a cursor with a total deadline and a bounded window. It keeps at most
+one window of undelivered positions. The deadline starts when the cursor opens and includes
+pauses between reads. It can throw `TimeoutException` or `InterruptedException`.
+
+```java
+try (var cursor = movies.openDetailsBatch(ids.iterator(), "uk-UA", 4,
+        Duration.ofSeconds(45), MovieAppendToResponse.CREDITS)) {
+    while (cursor.hasNext()) {
+        var result = cursor.next();
+        System.out.println(result.movieId());
+    }
+}
+```
+
+Use the cursor from one thread with a nonblocking iterator. After a key rejection the cursor
+drains positions already taken and leaves the rest unread. Closing early cancels outstanding
+reads. Custom readers must honor interruption and support concurrent calls.
+
+#### Search and change windows
+
+```java
+var filters = MovieSearch.query("Dune").includeAdult(false).language("uk-UA")
+        .region("UA").page(1).build();
+var matches = api.getSearch().searchMovie(filters);
+var week = new ChangeRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 7));
+var changes = api.getChanges().getMovieChangesList(week, 1);
+```
+
+Either date may be omitted. When both are supplied, the end must be within 14 days of the start.
+The original positional and string overloads remain available.
+
+#### Handle uncertain data
+
+`TmdbResponseException` exposes `getOutcome()`, `getResponseCode()`, `getHttpStatus()`,
+`getAttempts()` and `getRetryAfter()`. Unknown HTTP status and attempt count are zero.
+Only a complete first-attempt HTTP 404 with matching TMDB code 34 confirms a missing resource
+in the built-in client. Keep existing data on any ambiguous response, including a 404 after
+a failed attempt. The library never deletes local data.
+
+For a custom HTTP engine use `TmdbApi.withTransport(transport)`. Return a `TmdbHttpResponse`
+with the real status, decoded body, verified completeness, attempt count and any retry delay.
+The custom engine owns retries, limits and cancellation. Existing string-only readers cannot
+confirm resource absence from JSON alone. A trusted reader can throw a verified typed exception
+as described below. See [the standalone consumer](ci/maven-consumer/Consumer.java) for an
+executable example with a loopback server.
 
 ### Upgrading to 2.1.2
 
@@ -183,53 +321,24 @@ To see more details, see the
 `app.moviso.tmdb4j.tools.TmdbResponseCode`
 and [TMDb Errors](https://developer.themoviedb.org/docs/errors).
 
-In the example below, the response was successful, but response code returned by TMDb API was not
-successful due to an authentication
-failure.
+Catch `TmdbResponseException` before its base class `TmdbException`. Avoid logging request
+URLs, serialized models, authentication responses or exceptions from an untrusted reader.
 
 ```java
-
-@RequireArgumentsConstructor
-public class MyClass {
-    
-    private final TmdbApi tmdbApi;
-
-    public void method() {
-        TmdbMovies tmdbMovies = tmdbApi.getMovies();
-        
-        try {
-            AccountStates accountStates = tmdbMovies.getAccountStates(-1, "accountId", null);
-        } catch (TmdbResponseException exception) {
-            TmdbResponseCode responseCode = exception.getResponseCode();
-            // handle unsuccessful TMdB response code
-        } catch (TmdbException exception) {
-            // handle unknown-cause exception
-        }
-    }
+try {
+    var movie = tmdbApi.getMovies().getDetails(550, "en-US");
+    System.out.println(movie.getTitle());
+} catch (TmdbResponseException failure) {
+    System.err.println(failure.getOutcome());
+} catch (TmdbException failure) {
+    System.err.println("Unable to map the response");
 }
-
 ```
-
-We chose to throw exceptions rather than returning `null`, so you have more control over what you do
-with each failure case. E.g. with the
-example above, you may want to display an error message to the user about failing authentication.
-
-## Project Logging
-
-This project uses [SLF4J](http://www.slf4j.org) to abstract the logging in the project. To use the
-logging in your own
-project you should add one of the provided [adapter bindings](http://www.slf4j.org/manual.html).
 
 ## ProGuard / R8 rules
 
-This library provides built-in ProGuard / R8 rules for Android projects.
-
-Model classes are located under the `app.moviso.tmdb4j.model` package and rely on
-reflection-based JSON deserialization. To prevent these classes from being removed
-or obfuscated during code shrinking, the required rules are automatically bundled
-with the library.
-
-No additional configuration is required for most Android projects.
+The JAR contains shrinker rules for reflection-based model deserialization.
+Verify the target runtime and toolchain before using this Java 25 build on Android.
 
 ## Notes & Acknowledgements
 

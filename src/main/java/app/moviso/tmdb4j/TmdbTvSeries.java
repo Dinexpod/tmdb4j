@@ -81,7 +81,10 @@ public class TmdbTvSeries extends AbstractTmdbApi {
             .addAppendToResponses(appendToResponse)
             .addQueryParamCommandSeparated("include_image_language", imageLanguages);
 
-        return mapDetails(apiUrl, TvSeriesDb.class, seriesId);
+        var details = mapDetails(apiUrl, TvSeriesDb.class, seriesId);
+        checkAppendedTranslations(details.getTranslations(), appendToResponse);
+
+        return details;
     }
 
     /**
@@ -112,7 +115,8 @@ public class TmdbTvSeries extends AbstractTmdbApi {
     public AggregateCredits getAggregateCredits(int seriesId, String language) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, seriesId, "aggregate_credits")
             .addLanguage(language);
-        return mapJsonResult(apiUrl, AggregateCredits.class);
+
+        return mapDetails(apiUrl, AggregateCredits.class, seriesId);
     }
 
     /**
@@ -148,6 +152,20 @@ public class TmdbTvSeries extends AbstractTmdbApi {
     }
 
     /**
+     * Gets the changes for one TV series in the supplied date range.
+     *
+     * @param seriesId the TMDB ID of the TV series
+     * @param range date bounds, either or both of which can be omitted
+     * @param page the result page
+     * @return changes to this TV series
+     * @throws TmdbException if the request or response mapping fails
+     */
+    public ChangeResults getChanges(int seriesId, ChangeRange range, Integer page) throws TmdbException {
+
+        return getChanges(seriesId, range.startParameter(), range.endParameter(), page);
+    }
+
+    /**
      * <p>Get the content ratings that have been added to a TV show.</p>
      * <p>See the <a href="https://developer.themoviedb.org/reference/tv-series-content-ratings">documentation</a> for more info.</p>
      *
@@ -172,7 +190,8 @@ public class TmdbTvSeries extends AbstractTmdbApi {
     public Credits getCredits(int seriesId, String language) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, seriesId, "credits")
             .addLanguage(language);
-        return mapJsonResult(apiUrl, Credits.class);
+
+        return mapDetails(apiUrl, Credits.class, seriesId);
     }
 
     /**
@@ -334,7 +353,7 @@ public class TmdbTvSeries extends AbstractTmdbApi {
      */
     public Translations getTranslations(int seriesId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, seriesId, "translations");
-        return mapJsonResult(apiUrl, Translations.class);
+        return mapTranslations(apiUrl, Translations.class, seriesId, Translations::getTranslations);
     }
 
     /**

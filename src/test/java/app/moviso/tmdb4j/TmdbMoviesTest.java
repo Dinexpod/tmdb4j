@@ -152,10 +152,10 @@ public class TmdbMoviesTest extends AbstractTmdbApiTest<TmdbMovies> {
     @Test
     public void testGetCredits() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/movies/credits.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE + "/123/credits?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE + "/550/credits?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        Credits credits = getApiToTest().getCredits(123, "en-US");
+        Credits credits = getApiToTest().getCredits(550, "en-US");
         assertNotNull(credits);
         validateAbstractJsonMappingFields(credits);
     }
@@ -317,10 +317,10 @@ public class TmdbMoviesTest extends AbstractTmdbApiTest<TmdbMovies> {
     @Test
     public void testGetTranslations() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/movies/translations.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE + "/123/translations";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE + "/550/translations";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        Translations translations = getApiToTest().getTranslations(123);
+        Translations translations = getApiToTest().getTranslations(550);
         assertNotNull(translations);
         validateAbstractJsonMappingFields(translations);
     }

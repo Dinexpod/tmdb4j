@@ -57,7 +57,7 @@ class TmdbDetailsContractTest {
 
             return """
                     {"id":15,"season_number":3,"networks":[{"id":1,"name":"Example"}],
-                     "episodes":[{"id":2,"episode_type":"finale"}],"images":{}}
+                     "episodes":[{"id":2,"episode_number":4,"episode_type":"finale"}],"images":{}}
                     """;
         });
         String[] languages = {"uk", "null"};

@@ -126,10 +126,10 @@ public class TmdbTvSeriesTest extends AbstractTmdbApiTest<TmdbTvSeries> {
     @Test
     public void testGetAggregateCredits() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_series/aggregate_credits.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/123/aggregate_credits?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/1399/aggregate_credits?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        AggregateCredits aggregateCredits = getApiToTest().getAggregateCredits(123, "en-US");
+        AggregateCredits aggregateCredits = getApiToTest().getAggregateCredits(1399, "en-US");
         assertNotNull(aggregateCredits);
         validateAbstractJsonMappingFields(aggregateCredits);
     }
@@ -182,10 +182,10 @@ public class TmdbTvSeriesTest extends AbstractTmdbApiTest<TmdbTvSeries> {
     @Test
     public void testGetCredits() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_series/credits.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/123/credits?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/1399/credits?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        Credits credits = getApiToTest().getCredits(123, "en-US");
+        Credits credits = getApiToTest().getCredits(1399, "en-US");
         assertNotNull(credits);
         validateAbstractJsonMappingFields(credits);
     }
@@ -363,10 +363,10 @@ public class TmdbTvSeriesTest extends AbstractTmdbApiTest<TmdbTvSeries> {
     @Test
     public void testGetTranslations() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_series/translations.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/123/translations";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/1399/translations";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        Translations translations = getApiToTest().getTranslations(123);
+        Translations translations = getApiToTest().getTranslations(1399);
         assertNotNull(translations);
         validateAbstractJsonMappingFields(translations);
     }

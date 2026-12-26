@@ -9,7 +9,6 @@ import app.moviso.tmdb4j.AbstractTmdbApi;
 import app.moviso.tmdb4j.tools.builders.ParamBuilder;
 import lombok.AccessLevel;
 import lombok.Getter;
-import org.apache.commons.lang3.StringUtils;
 
 import static app.moviso.tmdb4j.AbstractTmdbApi.PARAM_ADULT;
 
@@ -66,7 +65,7 @@ public abstract class DiscoverParamBuilder<T extends DiscoverParamBuilder<T>> im
     }
 
     public T language(String language) {
-        if (StringUtils.isBlank(language)) {
+        if (language == null || language.isBlank()) {
             throw new IllegalArgumentException("Language must be set");
         }
 
@@ -80,7 +79,7 @@ public abstract class DiscoverParamBuilder<T extends DiscoverParamBuilder<T>> im
     }
 
     public T withOriginalLanguage(String withOriginalLanguage) {
-        if (StringUtils.isBlank(withOriginalLanguage)) {
+        if (withOriginalLanguage == null || withOriginalLanguage.isBlank()) {
             throw new IllegalArgumentException("Original language must be set");
         }
 
@@ -137,7 +136,7 @@ public abstract class DiscoverParamBuilder<T extends DiscoverParamBuilder<T>> im
     }
 
     public T watchRegion(String watchRegion) {
-        if (StringUtils.isBlank(watchRegion)) {
+        if (watchRegion == null || watchRegion.isBlank()) {
             throw new IllegalArgumentException("Watch region must be set");
         }
 
@@ -216,7 +215,7 @@ public abstract class DiscoverParamBuilder<T extends DiscoverParamBuilder<T>> im
     }
 
     public T withOriginCountry(String originCountry) {
-        if (StringUtils.isBlank(originCountry)) {
+        if (originCountry == null || originCountry.isBlank()) {
             throw new IllegalArgumentException("Origin country must be set");
         }
 

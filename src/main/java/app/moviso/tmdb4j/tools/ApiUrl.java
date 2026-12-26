@@ -11,9 +11,6 @@ import app.moviso.tmdb4j.AbstractTmdbApi;
 import app.moviso.tmdb4j.tools.appendtoresponse.AppendToResponse;
 import app.moviso.tmdb4j.tools.builders.ParamBuilder;
 import app.moviso.tmdb4j.tools.sortby.SortBy;
-import org.apache.commons.lang3.StringUtils;
-
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 /**
  * Tmdb Api URL Builder.
@@ -90,12 +87,12 @@ public class ApiUrl {
             throw new RuntimeException("parameter '" + name + "' already defined");
         }
 
-        name = StringUtils.trimToEmpty(name);
+        name = name == null ? "" : name.trim();
         if (name.isEmpty()) {
             throw new IllegalArgumentException("parameter name can not be empty");
         }
 
-        value = StringUtils.trimToEmpty(value);
+        value = value == null ? "" : value.trim();
         if (value.isEmpty()) {
             throw new IllegalArgumentException("value of parameter '" + name + "' can not be empty");
         }
@@ -168,7 +165,7 @@ public class ApiUrl {
      * @param language nullable - The language to query the results in. Default: en-US.
      */
     public ApiUrl addLanguage(String language) {
-        if (isNotBlank(language)) {
+        if (language != null && !language.isBlank()) {
             addPathParam(AbstractTmdbApi.PARAM_LANGUAGE, language);
         }
 

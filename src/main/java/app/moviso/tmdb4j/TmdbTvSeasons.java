@@ -78,15 +78,8 @@ public class TmdbTvSeasons extends AbstractTmdbApi {
         if (season.getNewItems().containsKey("episode_number")) {
             throw new TmdbResponseException("Expected a season, received an episode");
         }
-        // Some responses identify the show only on the episodes, not on the season itself.
-        if (season.getEpisodes() != null) {
-            for (var episode : season.getEpisodes()) {
-                if (episode == null || (episode.getShowId() != null && episode.getShowId() != seriesId)
-                        || (episode.getSeasonNumber() != null && episode.getSeasonNumber() != seasonNumber)) {
-                    throw new TmdbResponseException("Mismatched TMDB season episode");
-                }
-            }
-        }
+        TmdbSnapshotGuard.checkEpisodes(season, seriesId);
+        checkAppendedTranslations(season.getTranslations(), appendToResponse);
 
         return season;
     }
@@ -143,6 +136,20 @@ public class TmdbTvSeasons extends AbstractTmdbApi {
             .addQueryParam("end_date", endDate)
             .addPage(page);
         return mapJsonResult(apiUrl, ChangeResults.class);
+    }
+
+    /**
+     * Gets the changes for one TV season in the supplied date range.
+     *
+     * @param seasonId the TMDB ID of the TV season
+     * @param range date bounds, either or both of which can be omitted
+     * @param page the result page
+     * @return changes to this TV season
+     * @throws TmdbException if the request or response mapping fails
+     */
+    public ChangeResults getChanges(int seasonId, ChangeRange range, int page) throws TmdbException {
+
+        return getChanges(seasonId, range.startParameter(), range.endParameter(), page);
     }
 
     /**
@@ -204,7 +211,10 @@ public class TmdbTvSeasons extends AbstractTmdbApi {
      */
     public Translations getTranslations(int seriesId, int seasonNumber) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, seriesId, TMDB_METHOD_TV_SEASON, seasonNumber, "translations");
-        return mapJsonResult(apiUrl, Translations.class);
+        var section = mapTranslations(apiUrl, Translations.class, null, Translations::getTranslations);
+        checkTranslationParent(section, seriesId, seasonNumber, null);
+
+        return section;
     }
 
     /**

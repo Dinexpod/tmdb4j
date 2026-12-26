@@ -68,7 +68,7 @@ class TmdbDetailIdentityTest {
 
     @Test
     void usesSeasonAndEpisodeNumbersInsteadOfComparingDifferentIds() throws TmdbException {
-        var seasons = respondingWith("{\"id\":254,\"season_number\":0,\"show_id\":7}").getTvSeasons();
+        var seasons = respondingWith("{\"id\":254,\"season_number\":0,\"show_id\":7,\"episodes\":[]}").getTvSeasons();
         assertEquals(254, seasons.getDetails(7, 0, null).getId());
         assertUnconfirmed(() -> seasons.getDetails(7, 1, null));
         assertUnconfirmed(() -> seasons.getDetailsWithImages(8, 0, "uk", null));

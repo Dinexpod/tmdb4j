@@ -2,6 +2,8 @@ package app.moviso.tmdb4j;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.function.Function;
 
 import app.moviso.tmdb4j.model.core.IdElement;
 import app.moviso.tmdb4j.model.core.StringIdElement;
@@ -9,10 +11,6 @@ import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
 import app.moviso.tmdb4j.tools.ApiUrl;
 import app.moviso.tmdb4j.tools.RequestType;
 import app.moviso.tmdb4j.tools.TmdbException;
-import app.moviso.tmdb4j.tools.TmdbHttpClient;
-import app.moviso.tmdb4j.tools.TmdbJsonResponse;
-import app.moviso.tmdb4j.tools.TmdbResponseCode;
-import app.moviso.tmdb4j.tools.TmdbUrlReader;
 import app.moviso.tmdb4j.tools.appendtoresponse.AppendToResponse;
 import app.moviso.tmdb4j.util.JsonUtil;
 import tools.jackson.core.JacksonException;
@@ -39,7 +37,7 @@ public abstract class AbstractTmdbApi {
         this.tmdbApi = tmdbApi;
     }
 
-    // Validate only detail operations. Latest, search and nested results have independent IDs.
+    // Latest, search and nested results have independent IDs.
     <T extends IdElement> T mapDetails(ApiUrl url, Class<T> type, int requestedId) throws TmdbException {
         T result = mapJsonResult(url, type);
         if (result.getId() <= 0 || result.getId() != requestedId) {
@@ -64,6 +62,36 @@ public abstract class AbstractTmdbApi {
         if (result.getId() <= 0 || seasonNumber == null || seasonNumber != requestedSeason
                 || (showId != null && !Integer.valueOf(seriesId).equals(showId) && !Integer.toString(seriesId).equals(showId))) {
             throw new TmdbResponseException("Missing or mismatched TMDB season identity");
+        }
+    }
+
+    <T extends IdElement> T mapTranslations(ApiUrl url, Class<T> type, Integer expectedId,
+                                           Function<T, List<?>> rows) throws TmdbException {
+        T section = mapJsonResult(url, type);
+        if (section.getId() <= 0 || expectedId != null && section.getId() != expectedId || rows.apply(section) == null) {
+            throw new TmdbResponseException("Missing or mismatched TMDB translations");
+        }
+
+        return section;
+    }
+
+    static void checkTranslationParent(IdElement section, int seriesId, int season, Integer episode) throws TmdbResponseException {
+        var fields = section.getNewItems();
+        if (!Integer.valueOf(seriesId).equals(fields.getOrDefault("show_id", seriesId))
+                || !Integer.valueOf(season).equals(fields.getOrDefault("season_number", season))
+                || (episode == null ? fields.containsKey("episode_number")
+                        : !episode.equals(fields.getOrDefault("episode_number", episode)))) {
+            throw new TmdbResponseException("Mismatched TMDB translation parent");
+        }
+    }
+
+    static void checkAppendedTranslations(IdElement section, AppendToResponse[] requested) throws TmdbResponseException {
+        if (section == null && requested != null) {
+            for (var part : requested) {
+                if ("translations".equals(part.getValue())) {
+                    throw new TmdbResponseException("Missing requested TMDB translations");
+                }
+            }
         }
     }
 
@@ -167,21 +195,7 @@ public abstract class AbstractTmdbApi {
      * @return the mapped class.
      */
     private <T> T mapJsonResult(ApiUrl apiUrl, String jsonBody, RequestType requestType, ObjectReader objectReader) throws TmdbException {
-        TmdbUrlReader reader = tmdbApi.getTmdbUrlReader();
-        String url = apiUrl.buildUrl();
-        String jsonResponse = reader.readUrl(url, jsonBody, requestType);
-
-        // The built-in client already checked the entire response. Subclasses may override readUrl.
-        if (reader.getClass() != TmdbHttpClient.class) {
-            TmdbResponseCode code = TmdbJsonResponse.readStatus(jsonResponse, url);
-            // Only the reader can confirm HTTP 404 and throw a verified not-found exception.
-            if (code != null && code.getHttpStatus() == 404) {
-                throw new TmdbResponseException("Unconfirmed TMDB resource status");
-            }
-            if (code != null && !code.isSuccess()) {
-                throw new TmdbResponseException(code);
-            }
-        }
+        String jsonResponse = tmdbApi.readDocument(apiUrl.buildUrl(), jsonBody, requestType);
 
         try {
 

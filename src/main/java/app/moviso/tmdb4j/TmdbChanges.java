@@ -1,7 +1,6 @@
 package app.moviso.tmdb4j;
 
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 
 import app.moviso.tmdb4j.model.changes.ChangesResultsPage;
 import app.moviso.tmdb4j.tools.ApiUrl;
@@ -38,14 +37,21 @@ public class TmdbChanges extends AbstractTmdbApi {
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
     public ChangesResultsPage getMovieChangesList(String startDate, String endDate, Integer page) throws TmdbException {
-        validateDateRange(startDate, endDate);
 
-        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_MOVIE, TMDB_METHOD_CHANGES)
-            .addQueryParam("start_date", startDate)
-            .addQueryParam("end_date", endDate)
-            .addPage(page);
+        return getMovieChangesList(ChangeRange.parse(startDate, endDate), page);
+    }
 
-        return mapJsonResult(apiUrl, ChangesResultsPage.class);
+    /**
+     * Lists changed movie IDs for the supplied date range.
+     *
+     * @param range date bounds, either or both of which can be omitted
+     * @param page optional one-based page
+     * @return a page of changes
+     * @throws TmdbException if the request or response mapping fails
+     */
+    public ChangesResultsPage getMovieChangesList(ChangeRange range, Integer page) throws TmdbException {
+
+        return changes(TMDB_METHOD_MOVIE, range, page);
     }
 
     /**
@@ -59,14 +65,21 @@ public class TmdbChanges extends AbstractTmdbApi {
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
     public ChangesResultsPage getPeopleChangesList(String startDate, String endDate, Integer page) throws TmdbException {
-        validateDateRange(startDate, endDate);
 
-        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_PERSON, TMDB_METHOD_CHANGES)
-            .addQueryParam("start_date", startDate)
-            .addQueryParam("end_date", endDate)
-            .addPage(page);
+        return getPeopleChangesList(ChangeRange.parse(startDate, endDate), page);
+    }
 
-        return mapJsonResult(apiUrl, ChangesResultsPage.class);
+    /**
+     * Lists changed person IDs for the supplied date range.
+     *
+     * @param range date bounds, either or both of which can be omitted
+     * @param page optional one-based page
+     * @return a page of changes
+     * @throws TmdbException if the request or response mapping fails
+     */
+    public ChangesResultsPage getPeopleChangesList(ChangeRange range, Integer page) throws TmdbException {
+
+        return changes(TMDB_METHOD_PERSON, range, page);
     }
 
     /**
@@ -80,27 +93,30 @@ public class TmdbChanges extends AbstractTmdbApi {
      * @throws TmdbException If there was an error making the request or mapping the response.
      */
     public ChangesResultsPage getTvChangesList(String startDate, String endDate, Integer page) throws TmdbException {
-        validateDateRange(startDate, endDate);
 
-        ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV, TMDB_METHOD_CHANGES)
-            .addQueryParam("start_date", startDate)
-            .addQueryParam("end_date", endDate)
+        return getTvChangesList(ChangeRange.parse(startDate, endDate), page);
+    }
+
+    /**
+     * Lists changed TV series IDs for the supplied date range.
+     *
+     * @param range date bounds, either or both of which can be omitted
+     * @param page optional one-based page
+     * @return a page of changes
+     * @throws TmdbException if the request or response mapping fails
+     */
+    public ChangesResultsPage getTvChangesList(ChangeRange range, Integer page) throws TmdbException {
+
+        return changes(TMDB_METHOD_TV, range, page);
+    }
+
+    private ChangesResultsPage changes(String resource, ChangeRange range, Integer page) throws TmdbException {
+        Objects.requireNonNull(range, "range");
+        ApiUrl apiUrl = new ApiUrl(resource, TMDB_METHOD_CHANGES)
+            .addQueryParam("start_date", range.startDate())
+            .addQueryParam("end_date", range.endDate())
             .addPage(page);
 
         return mapJsonResult(apiUrl, ChangesResultsPage.class);
-    }
-
-    private static void validateDateRange(String startDate, String endDate) {
-        LocalDate start = startDate == null ? null : LocalDate.parse(startDate);
-        LocalDate end = endDate == null ? null : LocalDate.parse(endDate);
-
-        if (start != null && end != null) {
-            if (end.isBefore(start)) {
-                throw new IllegalArgumentException("The end date must not precede the start date.");
-            }
-            if (ChronoUnit.DAYS.between(start, end) > 14) {
-                throw new IllegalArgumentException("The date range must be less than or equal to 14 days.");
-            }
-        }
     }
 }
