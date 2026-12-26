@@ -35,7 +35,8 @@ public class TmdbCollections extends AbstractTmdbApi {
     public CollectionInfo getDetails(Integer collectionId, String language) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_COLLECTION, collectionId)
             .addLanguage(language);
-        return mapJsonResult(apiUrl, CollectionInfo.class);
+
+        return mapDetails(apiUrl, CollectionInfo.class, collectionId);
     }
 
     /**

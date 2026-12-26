@@ -31,10 +31,10 @@ public class TmdbNetworksTest extends AbstractTmdbApiTest<TmdbNetworks> {
     @Test
     public void testGetMovieChangesList() throws TmdbException, IOException {
         String body = TestUtils.readTestFile("api_responses/networks/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_NETWORK + "/1";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_NETWORK + "/49";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        Network network = getApiToTest().getDetails(1);
+        Network network = getApiToTest().getDetails(49);
         assertNotNull(network);
         validateAbstractJsonMappingFields(network);
     }

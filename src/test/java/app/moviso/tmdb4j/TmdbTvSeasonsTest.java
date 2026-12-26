@@ -43,10 +43,10 @@ public class TmdbTvSeasonsTest extends AbstractTmdbApiTest<TmdbTvSeasons> {
     @Test
     public void testGetDetails() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_seasons/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/123/" + TMDB_METHOD_TV_SEASON + "/1?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/1399/" + TMDB_METHOD_TV_SEASON + "/1?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        TvSeasonDb tvSeason = getApiToTest().getDetails(123, 1, "en-US");
+        TvSeasonDb tvSeason = getApiToTest().getDetails(1399, 1, "en-US");
         assertNotNull(tvSeason);
 
         AbstractJsonMappingValidator abstractJsonMappingValidator = new AbstractJsonMappingValidator(tvSeason);
@@ -78,12 +78,12 @@ public class TmdbTvSeasonsTest extends AbstractTmdbApiTest<TmdbTvSeasons> {
     @Test
     public void testGetDetailsWithAppendToResponse() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_seasons/details_with_append_to_response.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/123/" + TMDB_METHOD_TV_SEASON + "/1?language=en-US&" +
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/52814/" + TMDB_METHOD_TV_SEASON + "/1?language=en-US&" +
             "append_to_response=account_states%2Caggregate_credits%2Ccredits%2Cexternal_ids%2Cimages%2Ctranslations%2C" +
             "videos%2Cwatch%2Fproviders";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        TvSeasonDb tvSeason = getApiToTest().getDetails(123, 1, "en-US", TvSeasonsAppendToResponse.values());
+        TvSeasonDb tvSeason = getApiToTest().getDetails(52814, 1, "en-US", TvSeasonsAppendToResponse.values());
         assertNotNull(tvSeason);
         validateAbstractJsonMappingFields(tvSeason,
                 "app.moviso.tmdb4j.model.tv.season.TvSeasonDb.episodes.episodeType",

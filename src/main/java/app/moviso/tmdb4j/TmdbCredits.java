@@ -30,6 +30,7 @@ public class TmdbCredits extends AbstractTmdbApi {
     public CreditDetails getDetails(String creditId, String language) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_CREDIT, creditId)
             .addLanguage(language);
-        return mapJsonResult(apiUrl, CreditDetails.class);
+
+        return mapDetails(apiUrl, CreditDetails.class, creditId);
     }
 }

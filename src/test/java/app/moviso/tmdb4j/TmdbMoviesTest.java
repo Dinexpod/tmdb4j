@@ -54,10 +54,10 @@ public class TmdbMoviesTest extends AbstractTmdbApiTest<TmdbMovies> {
     @Test
     public void testGetDetails() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/movies/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE + "/123?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE + "/550?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        MovieDb movie = getApiToTest().getDetails(123, "en-US");
+        MovieDb movie = getApiToTest().getDetails(550, "en-US");
         assertNotNull(movie);
 
         AbstractJsonMappingValidator abstractJsonMappingValidator = new AbstractJsonMappingValidator(movie);
@@ -93,12 +93,12 @@ public class TmdbMoviesTest extends AbstractTmdbApiTest<TmdbMovies> {
     @Test
     public void testGetDetailsWithAppendToResponse() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/movies/details_with_append_to_response.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE + "/123?language=en-US&append_to_response=account_states%2C" +
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE + "/12313?language=en-US&append_to_response=account_states%2C" +
             "alternative_titles%2Ccredits%2Cchanges%2Cexternal_ids%2Cimages%2Ckeywords%2Clists%2Crecommendations%2Crelease_dates%2C" +
             "reviews%2Csimilar%2Ctranslations%2Cvideos%2Cwatch%2Fproviders";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        MovieDb movie = getApiToTest().getDetails(123, "en-US", MovieAppendToResponse.values());
+        MovieDb movie = getApiToTest().getDetails(12313, "en-US", MovieAppendToResponse.values());
         assertNotNull(movie);
         validateAbstractJsonMappingFields(movie,
                 "app.moviso.tmdb4j.model.movies.MovieDb.originCountry");

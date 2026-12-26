@@ -77,7 +77,8 @@ public class TmdbMovies extends AbstractTmdbApi {
             .addLanguage(language)
             .addAppendToResponses(appendToResponse)
             .addQueryParamCommandSeparated("include_image_language", imageLanguages);
-        return mapJsonResult(apiUrl, MovieDb.class);
+
+        return mapDetails(apiUrl, MovieDb.class, movieId);
     }
 
     /**

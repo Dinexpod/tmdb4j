@@ -44,7 +44,7 @@ public class TmdbAccount extends AbstractTmdbApi {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_ACCOUNT, accountId)
             .addQueryParam(PARAM_SESSION, sessionId);
 
-        return mapJsonResult(apiUrl, Account.class);
+        return mapDetails(apiUrl, Account.class, accountId);
     }
 
     /**

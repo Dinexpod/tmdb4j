@@ -80,7 +80,8 @@ public class TmdbTvSeries extends AbstractTmdbApi {
             .addLanguage(language)
             .addAppendToResponses(appendToResponse)
             .addQueryParamCommandSeparated("include_image_language", imageLanguages);
-        return mapJsonResult(apiUrl, TvSeriesDb.class);
+
+        return mapDetails(apiUrl, TvSeriesDb.class, seriesId);
     }
 
     /**

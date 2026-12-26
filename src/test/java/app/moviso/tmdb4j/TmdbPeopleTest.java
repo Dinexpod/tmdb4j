@@ -49,10 +49,10 @@ public class TmdbPeopleTest extends AbstractTmdbApiTest<TmdbPeople> {
     @Test
     public void testGetDetails() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/people/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/123?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/12312?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        PersonDb details = getApiToTest().getDetails(123, "en-US");
+        PersonDb details = getApiToTest().getDetails(12312, "en-US");
         assertNotNull(details);
 
         AbstractJsonMappingValidator abstractJsonMappingValidator = new AbstractJsonMappingValidator(details);
@@ -80,11 +80,11 @@ public class TmdbPeopleTest extends AbstractTmdbApiTest<TmdbPeople> {
     @Test
     public void testGetDetailsWithAppendToResponse() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/people/details_with_append_to_response.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/123?language=en-US&" +
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_PERSON + "/12312?language=en-US&" +
             "append_to_response=changes%2Ccombined_credits%2Cexternal_ids%2Cimages%2Clatest%2Cmovie_credits%2Ctv_credits%2Ctranslations";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        PersonDb details = getApiToTest().getDetails(123, "en-US", PersonAppendToResponse.values());
+        PersonDb details = getApiToTest().getDetails(12312, "en-US", PersonAppendToResponse.values());
         assertNotNull(details);
         validateAbstractJsonMappingFields(details,
                 "app.moviso.tmdb4j.model.people.PersonDb.translations.translations.data.name");

@@ -30,7 +30,8 @@ public class TmdbCompanies extends AbstractTmdbApi {
      */
     public Company getDetails(Integer companyId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_COMPANY, companyId);
-        return mapJsonResult(apiUrl, Company.class);
+
+        return mapDetails(apiUrl, Company.class, companyId);
     }
 
     /**

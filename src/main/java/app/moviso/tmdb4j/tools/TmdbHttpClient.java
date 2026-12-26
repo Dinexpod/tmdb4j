@@ -9,12 +9,14 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
 import lombok.AllArgsConstructor;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
@@ -82,6 +84,9 @@ public class TmdbHttpClient implements TmdbUrlReader {
                 if (status == 206 || response.header("Content-Range") != null) {
                     throw new TmdbResponseException("TMDB returned a partial response");
                 }
+                if (status == 404 && !hasDefiniteFraming(response)) {
+                    throw new TmdbResponseException("Unconfirmed TMDB resource status");
+                }
 
                 ByteBuffer bytes = ByteBuffer.wrap(response.body().bytes());
                 String body = StandardCharsets.UTF_8.newDecoder().decode(bytes).toString();
@@ -144,6 +149,29 @@ public class TmdbHttpClient implements TmdbUrlReader {
         catch (IllegalArgumentException exception) {
             throw new TmdbResponseException("Invalid TMDB request");
         }
+    }
+
+    // HTTP/1.x connection close alone cannot distinguish completion from a dropped connection.
+    // OkHttp checks the declared length, final chunk or HTTP/2 end of stream when bytes() reads the body.
+    private static boolean hasDefiniteFraming(Response response) {
+        List<String> encodings = response.headers("Content-Encoding");
+        if (!encodings.isEmpty() && (encodings.size() != 1 || !"identity".equalsIgnoreCase(encodings.get(0)))) {
+
+            return false;
+        }
+        List<String> lengths = response.headers("Content-Length");
+        List<String> transfers = response.headers("Transfer-Encoding");
+        if (!transfers.isEmpty()) {
+
+            return response.protocol() == Protocol.HTTP_1_1 && lengths.isEmpty()
+                    && transfers.size() == 1 && "chunked".equalsIgnoreCase(transfers.get(0));
+        }
+        if (!lengths.isEmpty()) {
+
+            return lengths.size() == 1 && lengths.get(0).matches("[0-9]+") && response.body().contentLength() >= 0;
+        }
+
+        return response.protocol() == Protocol.HTTP_2 || response.protocol() == Protocol.H2_PRIOR_KNOWLEDGE;
     }
 
     private static TmdbResponseException responseFailure(int status, TmdbResponseCode code, int attempt) {

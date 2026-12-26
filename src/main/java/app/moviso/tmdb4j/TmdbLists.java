@@ -133,7 +133,8 @@ public class TmdbLists extends AbstractTmdbApi {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_LIST, listId)
             .addLanguage(language)
             .addPage(page);
-        return mapJsonResult(apiUrl, ListDetails.class);
+
+        return mapDetails(apiUrl, ListDetails.class, listId);
     }
 
     /**

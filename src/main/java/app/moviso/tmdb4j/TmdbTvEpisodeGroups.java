@@ -28,6 +28,7 @@ public class TmdbTvEpisodeGroups extends AbstractTmdbApi {
      */
     public TvEpisodeGroups getDetails(String tvEpisodeGroupId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_TV_EPISODE_GROUPS, tvEpisodeGroupId);
-        return mapJsonResult(apiUrl, TvEpisodeGroups.class);
+
+        return mapDetails(apiUrl, TvEpisodeGroups.class, tvEpisodeGroupId);
     }
 }

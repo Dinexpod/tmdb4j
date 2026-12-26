@@ -4,6 +4,7 @@ import java.util.HashMap;
 
 import app.moviso.tmdb4j.model.core.AccountStates;
 import app.moviso.tmdb4j.model.core.responses.ResponseStatus;
+import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
 import app.moviso.tmdb4j.model.core.video.VideoResults;
 import app.moviso.tmdb4j.model.tv.core.ChangeResults;
 import app.moviso.tmdb4j.model.tv.core.Translations;
@@ -79,7 +80,13 @@ public class TmdbTvEpisodes extends AbstractTmdbApi {
             .addLanguage(language)
             .addAppendToResponses(appendToResponse)
             .addQueryParamCommandSeparated("include_image_language", imageLanguages);
-        return mapJsonResult(apiUrl, TvEpisodeDb.class);
+        TvEpisodeDb episode = mapJsonResult(apiUrl, TvEpisodeDb.class);
+        checkSeason(episode, seriesId, seasonNumber, episode.getSeasonNumber());
+        if (episode.getEpisodeNumber() == null || episode.getEpisodeNumber() != episodeNumber) {
+            throw new TmdbResponseException("Missing or mismatched TMDB episode number");
+        }
+
+        return episode;
     }
 
     /**

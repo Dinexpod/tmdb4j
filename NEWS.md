@@ -2,6 +2,14 @@ See
 [releases](https://github.com/dinexpod/tmdb4j/releases)
 for downloads and details
 
+2.1.2
+---
+
+- Omit credentials from the text representations of request tokens, sessions and guest sessions.
+- Treat uncertain HTTP 404 responses as unconfirmed. HTTP/1.x connection close alone does not establish that a response is complete.
+- Reject missing or mismatched identities in details. Check season and episode numbers separately from the series ID.
+- Preserve fractional ratings in `TvSeason.getVoteAverageExact()` and the `vote_average` JSON property. The existing integer methods and Java serialization IDs remain available.
+
 2.1.1
 ---
 

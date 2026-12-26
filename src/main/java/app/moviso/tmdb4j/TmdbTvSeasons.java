@@ -1,5 +1,6 @@
 package app.moviso.tmdb4j;
 
+import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
 import app.moviso.tmdb4j.model.core.video.VideoResults;
 import app.moviso.tmdb4j.model.core.watchproviders.ProviderResults;
 import app.moviso.tmdb4j.model.tv.core.Translations;
@@ -72,7 +73,22 @@ public class TmdbTvSeasons extends AbstractTmdbApi {
             .addLanguage(language)
             .addAppendToResponses(appendToResponse)
             .addQueryParamCommandSeparated("include_image_language", imageLanguages);
-        return mapJsonResult(apiUrl, TvSeasonDb.class);
+        TvSeasonDb season = mapJsonResult(apiUrl, TvSeasonDb.class);
+        checkSeason(season, seriesId, seasonNumber, season.getSeasonNumber());
+        if (season.getNewItems().containsKey("episode_number")) {
+            throw new TmdbResponseException("Expected a season, received an episode");
+        }
+        // Some responses identify the show only on the episodes, not on the season itself.
+        if (season.getEpisodes() != null) {
+            for (var episode : season.getEpisodes()) {
+                if (episode == null || (episode.getShowId() != null && episode.getShowId() != seriesId)
+                        || (episode.getSeasonNumber() != null && episode.getSeasonNumber() != seasonNumber)) {
+                    throw new TmdbResponseException("Mismatched TMDB season episode");
+                }
+            }
+        }
+
+        return season;
     }
 
     /**

@@ -40,7 +40,8 @@ public class TmdbPeople extends AbstractTmdbApi {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_PERSON, personId)
             .addLanguage(language)
             .addAppendToResponses(appendToResponse);
-        return mapJsonResult(apiUrl, PersonDb.class);
+
+        return mapDetails(apiUrl, PersonDb.class, personId);
     }
 
     /**

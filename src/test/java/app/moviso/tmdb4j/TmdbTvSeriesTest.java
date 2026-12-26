@@ -55,10 +55,10 @@ public class TmdbTvSeriesTest extends AbstractTmdbApiTest<TmdbTvSeries> {
     @Test
     public void testGetDetails() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_series/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/123?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/1399?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        TvSeriesDb tvSeries = getApiToTest().getDetails(123, "en-US");
+        TvSeriesDb tvSeries = getApiToTest().getDetails(1399, "en-US");
         assertNotNull(tvSeries);
 
         AbstractJsonMappingValidator abstractJsonMappingValidator = new AbstractJsonMappingValidator(tvSeries);
@@ -96,12 +96,12 @@ public class TmdbTvSeriesTest extends AbstractTmdbApiTest<TmdbTvSeries> {
     @Test
     public void testGetDetailsWithAppendToResponse() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_series/details_with_append_to_response.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/123?language=en-US&append_to_response=account_states%2Caggregate_credits" +
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV + "/1399?language=en-US&append_to_response=account_states%2Caggregate_credits" +
             "%2Calternative_titles%2Cchanges%2Ccontent_ratings%2Ccredits%2Cepisode_groups%2Cexternal_ids%2Cimages%2Ckeywords%2Clists" +
             "%2Crecommendations%2Creviews%2Cscreened_theatrically%2Csimilar%2Ctranslations%2Cvideos%2Cwatch%2Fproviders";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        TvSeriesDb tvSeries = getApiToTest().getDetails(123, "en-US", TvSeriesAppendToResponse.values());
+        TvSeriesDb tvSeries = getApiToTest().getDetails(1399, "en-US", TvSeriesAppendToResponse.values());
         assertNotNull(tvSeries);
         validateAbstractJsonMappingFields(tvSeries);
     }

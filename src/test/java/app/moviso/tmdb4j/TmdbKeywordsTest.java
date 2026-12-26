@@ -29,10 +29,10 @@ public class TmdbKeywordsTest extends AbstractTmdbApiTest<TmdbKeywords> {
     @Test
     public void testGetDetails() throws TmdbException, IOException {
         String body = TestUtils.readTestFile("api_responses/keywords/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_KEYWORD + "/1";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_KEYWORD + "/1701";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        Keyword keyword = getApiToTest().getDetails(1);
+        Keyword keyword = getApiToTest().getDetails(1701);
         assertNotNull(keyword);
         validateAbstractJsonMappingFields(keyword);
     }

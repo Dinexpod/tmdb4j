@@ -31,12 +31,14 @@ public class TmdbReviewsTest extends AbstractTmdbApiTest<TmdbReviews> {
     public void testGetDetails() throws IOException, TmdbException {
         int reviewId = 1;
 
-        String body = TestUtils.readTestFile("api_responses/reviews/details.json");
+        String body = TestUtils.readTestFile("api_responses/reviews/details.json")
+                .replace("640b2aeecaaca20079decdcc", String.valueOf(reviewId));
         String url = TMDB_API_BASE_URL + TMDB_METHOD_MOVIE_REVIEW + "/" + reviewId;
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
         Review review = getApiToTest().getDetails(reviewId);
         assertNotNull(review);
+        assertEquals("1", review.getId());
         validateAbstractJsonMappingFields(review);
     }
 

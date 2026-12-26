@@ -38,6 +38,7 @@ public class TmdbReviews extends AbstractTmdbApi {
      */
     public Review getDetails(String reviewId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_MOVIE_REVIEW, reviewId);
-        return mapJsonResult(apiUrl, Review.class);
+
+        return mapDetails(apiUrl, Review.class, reviewId);
     }
 }

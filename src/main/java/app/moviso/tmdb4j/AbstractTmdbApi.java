@@ -3,6 +3,8 @@ package app.moviso.tmdb4j;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 
+import app.moviso.tmdb4j.model.core.IdElement;
+import app.moviso.tmdb4j.model.core.StringIdElement;
 import app.moviso.tmdb4j.model.core.responses.TmdbResponseException;
 import app.moviso.tmdb4j.tools.ApiUrl;
 import app.moviso.tmdb4j.tools.RequestType;
@@ -35,6 +37,34 @@ public abstract class AbstractTmdbApi {
 
     AbstractTmdbApi(TmdbApi tmdbApi) {
         this.tmdbApi = tmdbApi;
+    }
+
+    // Validate only detail operations. Latest, search and nested results have independent IDs.
+    <T extends IdElement> T mapDetails(ApiUrl url, Class<T> type, int requestedId) throws TmdbException {
+        T result = mapJsonResult(url, type);
+        if (result.getId() <= 0 || result.getId() != requestedId) {
+            throw new TmdbResponseException("Missing or mismatched TMDB detail ID");
+        }
+
+        return result;
+    }
+
+    <T extends StringIdElement> T mapDetails(ApiUrl url, Class<T> type, String requestedId) throws TmdbException {
+        T result = mapJsonResult(url, type);
+        if (requestedId.isBlank() || !requestedId.equals(result.getId())) {
+            throw new TmdbResponseException("Missing or mismatched TMDB detail ID");
+        }
+
+        return result;
+    }
+
+    // A season or episode has its own ID. TMDB does not always include the parent show ID.
+    static void checkSeason(IdElement result, int seriesId, int requestedSeason, Integer seasonNumber) throws TmdbResponseException {
+        Object showId = result.getNewItems().get("show_id");
+        if (result.getId() <= 0 || seasonNumber == null || seasonNumber != requestedSeason
+                || (showId != null && !Integer.valueOf(seriesId).equals(showId) && !Integer.toString(seriesId).equals(showId))) {
+            throw new TmdbResponseException("Missing or mismatched TMDB season identity");
+        }
     }
 
     static AppendToResponse[] withImages(AppendToResponse images, AppendToResponse[] extra) {

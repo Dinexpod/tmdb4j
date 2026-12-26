@@ -66,6 +66,13 @@ public final class TmdbJsonResponse {
             String name = parser.currentName();
             JsonToken value = parser.nextToken();
             switch (name) {
+                case "id", "season_number", "episode_number", "show_id" -> {
+                    // Do not let integer coercion turn a fractional identifier into a match.
+                    if (value == JsonToken.VALUE_NUMBER_FLOAT) {
+                        throw new TmdbResponseException("Invalid fractional TMDB identifier");
+                    }
+                    hasData = true;
+                }
                 case "status_code" -> {
                     if (value != JsonToken.VALUE_NUMBER_INT) {
                         throw new TmdbResponseException("Invalid TMDB status code");

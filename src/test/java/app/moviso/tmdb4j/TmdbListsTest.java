@@ -121,10 +121,10 @@ public class TmdbListsTest extends AbstractTmdbApiTest<TmdbLists> {
     @Test
     public void testGetDetails() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/lists/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_LIST + "/123?language=en-US";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_LIST + "/1?language=en-US";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        ListDetails listDetails = getApiToTest().getDetails(123, "en-US", null);
+        ListDetails listDetails = getApiToTest().getDetails(1, "en-US", null);
         assertNotNull(listDetails);
         validateAbstractJsonMappingFields(listDetails);
     }

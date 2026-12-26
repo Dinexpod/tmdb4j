@@ -32,7 +32,7 @@ public class TmdbCollectionsTest extends AbstractTmdbApiTest<TmdbCollections> {
      */
     @Test
     public void testGetDetails() throws IOException, TmdbException {
-        int collectionId = 1;
+        int collectionId = 10;
         String language = "en";
 
         String body = TestUtils.readTestFile("api_responses/collections/details.json");

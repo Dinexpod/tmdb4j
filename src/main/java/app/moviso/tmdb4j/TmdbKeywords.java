@@ -29,7 +29,8 @@ public class TmdbKeywords extends AbstractTmdbApi {
      */
     public Keyword getDetails(int keywordId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_KEYWORD, keywordId);
-        return mapJsonResult(apiUrl, Keyword.class);
+
+        return mapDetails(apiUrl, Keyword.class, keywordId);
     }
 
     /**

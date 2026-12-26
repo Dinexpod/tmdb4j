@@ -1,9 +1,15 @@
 package app.moviso.tmdb4j.tools;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -196,13 +202,39 @@ class TmdbHttpClientTest {
         assertEquals(Long.MAX_VALUE, TmdbHttpClient.retryDelayMillis("99999999999999999999", 1, now));
     }
 
-    @Test
-    void cleanFirstNotFoundIsTyped() {
-        serve(exchange -> respond(exchange, 404, NOT_FOUND));
+    @ParameterizedTest
+    @ValueSource(ints = {6, 34, 37})
+    void cleanFirstNotFoundIsTyped(int code) {
+        serve(exchange -> respond(exchange, 404, "{\"success\":false,\"status_code\":" + code + "}"));
 
         TmdbResponseException failure = assertThrows(TmdbResponseException.class, () -> client.readUrl(url, null, GET));
-        assertEquals(RESOURCE_NOT_FOUND, failure.getResponseCode());
+        assertEquals(TmdbResponseCode.fromCode(code), failure.getResponseCode());
         assertEquals(1, calls.get());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {6, 34, 37})
+    void connectionCloseAloneCannotConfirmNotFound(int code) throws IOException {
+        TmdbResponseException failure = rawNotFound("", "{\"success\":false,\"status_code\":" + code + "}");
+        assertNull(failure.getResponseCode());
+        assertTrue(failure.getMessage().contains("404"));
+    }
+
+    @Test
+    void onlyCompleteUnambiguousChunksConfirmNotFound() throws IOException {
+        String chunked = "Transfer-Encoding: chunked\r\n";
+        String chunk = Integer.toHexString(NOT_FOUND.length()) + "\r\n" + NOT_FOUND + "\r\n";
+        String complete = chunk + "0\r\n\r\n";
+        assertEquals(RESOURCE_NOT_FOUND, rawNotFound(chunked, complete).getResponseCode());
+        assertNull(rawNotFound(chunked, chunk).getResponseCode());
+        assertNull(rawNotFound(chunked + "Content-Length: " + NOT_FOUND.length() + "\r\n", complete).getResponseCode());
+    }
+
+    @Test
+    void inconsistentHeadersCannotConfirmNotFound() throws IOException {
+        String length = "Content-Length: " + NOT_FOUND.length() + "\r\n";
+        assertNull(rawNotFound("Content-Length: 1\r\n" + length, NOT_FOUND).getResponseCode());
+        assertNull(rawNotFound("Content-Encoding: gzip\r\n" + length, NOT_FOUND).getResponseCode());
     }
 
     @ParameterizedTest
@@ -309,6 +341,29 @@ class TmdbHttpClientTest {
                 () -> client.readUrl("private-url", null, GET));
         assertNull(failure.getCause());
         assertFalse(failure.getMessage().contains("private-"));
+    }
+
+    // HttpServer automatically supplies framing. Use a loopback socket to exercise the exact wire headers.
+    private TmdbResponseException rawNotFound(String headers, String body) throws IOException {
+        CompletableFuture<TmdbResponseException> result;
+        try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            listener.setSoTimeout(4000);
+            String target = "http://127.0.0.1:" + listener.getLocalPort() + "/3/movie/1";
+            result = CompletableFuture.supplyAsync(() -> assertThrows(TmdbResponseException.class,
+                    () -> client.readUrl(target, null, GET)));
+            try (Socket socket = listener.accept()) {
+                socket.setSoTimeout(4000);
+                BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                String line = reader.readLine();
+                while (line != null && !line.isEmpty()) {
+                    line = reader.readLine();
+                }
+                String wire = "HTTP/1.1 404 Not Found\r\nConnection: close\r\n" + headers + "\r\n" + body;
+                socket.getOutputStream().write(wire.getBytes(StandardCharsets.US_ASCII));
+            }
+        }
+
+        return result.join();
     }
 
     private void serve(HttpHandler handler) {

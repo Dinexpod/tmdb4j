@@ -46,8 +46,18 @@ class TmdbDetailsContractTest {
         var api = new TmdbApi((url, body, method) -> {
             urls.add(url);
 
+            if (url.contains("/episode/")) {
+
+                return "{\"id\":24,\"season_number\":3,\"episode_number\":4,\"images\":{}}";
+            }
+            if (!url.contains("/season/")) {
+
+                return "{\"id\":7,\"images\":{}}";
+            }
+
             return """
-                    {"id":7,"networks":[{"id":1,"name":"Example"}],"episodes":[{"id":2,"episode_type":"finale"}],"images":{}}
+                    {"id":15,"season_number":3,"networks":[{"id":1,"name":"Example"}],
+                     "episodes":[{"id":2,"episode_type":"finale"}],"images":{}}
                     """;
         });
         String[] languages = {"uk", "null"};

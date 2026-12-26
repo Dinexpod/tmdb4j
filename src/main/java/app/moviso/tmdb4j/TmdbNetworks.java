@@ -30,7 +30,8 @@ public class TmdbNetworks extends AbstractTmdbApi {
      */
     public Network getDetails(int networkId) throws TmdbException {
         ApiUrl apiUrl = new ApiUrl(TMDB_METHOD_NETWORK, networkId);
-        return mapJsonResult(apiUrl, Network.class);
+
+        return mapDetails(apiUrl, Network.class, networkId);
     }
 
     /**

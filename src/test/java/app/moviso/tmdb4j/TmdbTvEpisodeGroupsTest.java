@@ -31,10 +31,10 @@ public class TmdbTvEpisodeGroupsTest extends AbstractTmdbApiTest<TmdbTvEpisodeGr
     @Test
     public void testGetDetails() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_episode_groups/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV_EPISODE_GROUPS + "/5acfef37c3a36842e400333f";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV_EPISODE_GROUPS + "/5acf93e60e0a26346d0000ce";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        TvEpisodeGroups tvEpisodeGroups = getApiToTest().getDetails("5acfef37c3a36842e400333f");
+        TvEpisodeGroups tvEpisodeGroups = getApiToTest().getDetails("5acf93e60e0a26346d0000ce");
         assertNotNull(tvEpisodeGroups);
         validateAbstractJsonMappingFields(tvEpisodeGroups);
     }
@@ -45,10 +45,10 @@ public class TmdbTvEpisodeGroupsTest extends AbstractTmdbApiTest<TmdbTvEpisodeGr
     @Test
     public void testEpisodeGroupType() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/tv_episode_groups/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV_EPISODE_GROUPS + "/5acfef37c3a36842e400333f";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_TV_EPISODE_GROUPS + "/5acf93e60e0a26346d0000ce";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        TvEpisodeGroups tvEpisodeGroups = getApiToTest().getDetails("5acfef37c3a36842e400333f");
+        TvEpisodeGroups tvEpisodeGroups = getApiToTest().getDetails("5acf93e60e0a26346d0000ce");
         assertEquals(EpisodeGroupType.DIGITAL, tvEpisodeGroups.getType());
     }
 }

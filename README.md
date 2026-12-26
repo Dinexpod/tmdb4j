@@ -136,6 +136,25 @@ Images images = movie.getImages();
 The string `"null"` includes artwork without an assigned language. The method appends images automatically.
 The same option is available for series, seasons and episodes. Existing `getDetails` calls keep their signatures.
 
+### Upgrading to 2.1.2
+
+Detail lookups now reject a missing or mismatched ID. Seasons and episodes have their own IDs,
+so the library checks the requested numbers and, when returned, the parent `show_id`.
+Custom readers and test fixtures must return the requested resource. A mismatched response is
+an error and provides no evidence that the requested resource was deleted.
+
+For HTTP/1.x, the built-in client requires an unambiguous content length or complete chunked
+transfer before it can confirm a not-found response. An exception with no response code
+must never be used as a deletion signal.
+
+For seasons listed in series details, `TvSeason.getVoteAverageExact()` returns a nullable
+`Double` (for example, `8.3`). The existing `getVoteAverage()` still returns an `Integer`
+(`8` in this example). Old Java caches contain only the integer. Refresh the data from TMDB
+to recover the fractional part. JSON still uses the single field `vote_average`.
+
+The authentication models omit secrets from `toString()`. Their JSON still contains credentials
+for use with the API. Do not log serialized authentication responses.
+
 ### Upgrading to 2.1.0
 
 The built-in client makes at most three attempts per GET, including at most one retry after a failed read.

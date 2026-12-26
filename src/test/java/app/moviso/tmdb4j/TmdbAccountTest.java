@@ -41,10 +41,10 @@ public class TmdbAccountTest extends AbstractTmdbApiTest<TmdbAccount> {
     @Test
     public void testGetAccount() throws IOException, TmdbException {
         String body = TestUtils.readTestFile("api_responses/account/details.json");
-        String url = TMDB_API_BASE_URL + TMDB_METHOD_ACCOUNT + "/1234?session_id=testSessionId";
+        String url = TMDB_API_BASE_URL + TMDB_METHOD_ACCOUNT + "/548?session_id=testSessionId";
         when(getTmdbUrlReader().readUrl(url, null, RequestType.GET)).thenReturn(body);
 
-        Account account = getApiToTest().getDetails(1234, "testSessionId");
+        Account account = getApiToTest().getDetails(548, "testSessionId");
         assertNotNull(account);
         validateAbstractJsonMappingFields(account);
     }
