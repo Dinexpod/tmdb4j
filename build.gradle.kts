@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.github.dinexpod"
-version = "2.1.0"
+version = "2.1.1"
 
 repositories {
     mavenCentral()
@@ -97,6 +97,13 @@ publishing {
             from(components["java"])
 
             pom {
+                // Maven cannot select the JVM variant of the multiplatform OkHttp module.
+                // Keep the platform choice in Gradle module metadata for Android consumers.
+                withXml {
+                    val ids = asElement().getElementsByTagName("artifactId")
+                    (0 until ids.length).map { ids.item(it) }
+                        .single { it.textContent == "okhttp" }.textContent = "okhttp-jvm"
+                }
                 name = "tmdb4j"
                 description =
                     "A Java wrapper around the JSON API provided by The Movie Database (TMDB)"

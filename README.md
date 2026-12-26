@@ -33,8 +33,12 @@ Key changes include:
 The library requires Java 17 or newer. CI builds the JAR with JDK 25 and runs the same test suite
 against it on Java 17, 21 and 25. For local development, use JDK 25 and `./gradlew clean build`.
 With all three JDKs installed, run `./gradlew clean build testJava17 testJava21 --continue`.
+CI also runs a standalone Maven consumer against a local HTTP server on all three runtimes.
 
 ## Installation
+
+Use **2.1.1** or later for Maven. The 2.1.0 POM does not pull in the OkHttp JVM classes required
+by the default client. This also applies to builds that use only POM metadata.
 
 ### Gradle (Kotlin)
 

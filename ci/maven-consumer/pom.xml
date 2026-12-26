@@ -1,0 +1,13 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>local.test</groupId>
+    <artifactId>tmdb4j-consumer</artifactId>
+    <version>1</version>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.dinexpod</groupId>
+            <artifactId>tmdb4j</artifactId>
+            <version>${tmdb4j.version}</version>
+        </dependency>
+    </dependencies>
+</project>

@@ -34,8 +34,11 @@ jobs:
 
       - name: Build with JDK 25 and test the same JAR on Java 25, 17 and 21
         run: >-
-          ./gradlew clean build testJava17 testJava21 --continue --no-daemon
+          ./gradlew clean build testJava17 testJava21 generatePomFileForMavenJavaPublication --continue --no-daemon
           -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
+      - name: Verify the default HTTP client in a clean Maven consumer on Java 17, 21 and 25
+        run: bash ci/maven-consumer/check.sh
 
       - name: Report compatibility results
         if: always()

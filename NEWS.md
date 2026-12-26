@@ -2,6 +2,12 @@ See
 [releases](https://github.com/dinexpod/tmdb4j/releases)
 for downloads and details
 
+2.1.1
+---
+
+- Fix the Maven POM to depend on OkHttp's JVM artifact. Maven users of the default HTTP client should upgrade from 2.1.0 to 2.1.1 to avoid a missing `okhttp3.MediaType` at startup. Gradle module metadata still supports platform selection.
+- Test the generated POM and packaged JAR with a standalone Maven consumer and a loopback HTTP server on Java 17, 21 and 25.
+
 2.1.0
 ---
 
